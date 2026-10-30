@@ -1,0 +1,70 @@
+import express from 'express'
+import cors from 'cors'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
+import { z } from 'zod'
+import { config } from './config.js'
+import { generateReply } from './providers.js'
+
+const app = express()
+app.disable('x-powered-by')
+app.use(helmet())
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || config.allowedOrigins.includes(origin)) return callback(null, true)
+    return callback(new Error('Origin is not allowed by May API.'))
+  },
+}))
+app.use(express.json({ limit: '32kb' }))
+app.use('/api/', rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false }))
+
+app.get('/api/health', (_request, response) => {
+  const configured = config.provider === 'openai' ? Boolean(config.openAiApiKey) : Boolean(config.geminiApiKey)
+  response.json({
+    status: 'ok',
+    provider: config.provider,
+    configured,
+    message: configured ? 'AI provider is configured.' : 'Backend is running, but the selected provider API key is not configured.',
+  })
+})
+
+const messageSchema = z.object({
+  messages: z.array(z.object({
+    role: z.enum(['user', 'assistant']),
+    content: z.string().trim().min(1).max(8000),
+  })).min(1).max(20),
+}).strict()
+
+app.post('/api/chat', async (request, response) => {
+  const parsed = messageSchema.safeParse(request.body)
+  if (!parsed.success) {
+    return response.status(400).json({ error: 'Send between 1 and 20 valid chat messages. Each message must be under 8,000 characters.' })
+  }
+  if (parsed.data.messages.at(-1)?.role !== 'user') {
+    return response.status(400).json({ error: 'The last message must be from the user.' })
+  }
+
+  try {
+    const reply = await generateReply(parsed.data.messages)
+    return response.json({ reply, provider: config.provider })
+  } catch (error) {
+    const status = Number.isInteger(error.status) ? error.status : 502
+    const message = status === 503
+      ? error.message
+      : status === 429
+        ? 'The selected AI provider rate limit was reached. Please wait and try again.'
+        : 'The AI provider could not complete the request. Please check server configuration and try again.'
+    return response.status(status).json({ error: message })
+  }
+})
+
+app.use((error, _request, response, _next) => {
+  if (error?.type === 'entity.too.large') return response.status(413).json({ error: 'Request is too large.' })
+  if (error?.message === 'Origin is not allowed by May API.') return response.status(403).json({ error: error.message })
+  return response.status(400).json({ error: 'Invalid request.' })
+})
+
+app.listen(config.port, () => {
+  console.log(`May API listening on http://localhost:${config.port}`)
+  console.log(`Provider: ${config.provider}; API key configured: ${config.provider === 'openai' ? Boolean(config.openAiApiKey) : Boolean(config.geminiApiKey)}`)
+})
