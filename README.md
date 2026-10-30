@@ -21,8 +21,4 @@ Requires Node.js 20+ and npm.
 4. Run `npm run dev`.
 5. Open the local URL shown in the terminal.
 
-(➜  Local:   http://localhost:5173/
-  ➜  Network: http://192.168.0.105:5173/
-  ➜  press h + enter to show help)
-
 API keys must never be placed in browser code. Secure integrations should be implemented through a backend with authentication and explicit approval for sensitive actions.
