@@ -48,6 +48,12 @@ app.post('/api/chat', async (request, response) => {
     const reply = await generateReply(parsed.data.messages)
     return response.json({ reply, provider: config.provider })
   } catch (error) {
+    // Log only provider error metadata; never log API keys, headers, or chat content.
+    console.error('[May provider error]', {
+      provider: config.provider,
+      status: error?.status || 'unknown',
+      message: error?.message || 'Unknown provider error',
+    })
     const status = Number.isInteger(error.status) ? error.status : 502
     const message = status === 503
       ? error.message
