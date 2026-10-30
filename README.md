@@ -1,24 +1,24 @@
 # May — First Prototype
 
-This repository contains the first local-first front-end prototype for the May personal assistant concept.
+A responsive React + TypeScript + Vite front-end prototype for the May personal assistant concept.
 
-The original source archive is included at `May_First_Prototype.zip`. Extract it to access the Vite + React + TypeScript app.
+## Included in this repository
+- Dashboard for Personal Finance, Career & Work, Photography Growth, Daily Planning, and Research
+- Demo chat UI (responses are scripted; no real AI provider is connected)
+- Task list UI
+- Responsive styling
 
-## Current capabilities
-- Responsive dashboard for Finance, Career & Work, Photography, Daily Plan, and Research
-- Demo chat and browser speech-to-text where supported
-- Simulated Live View task stages with pause/resume/stop controls
-- Tasks saved in browser localStorage
-
-## Not connected yet
-- Real AI model/API, cloud login/database, remote laptop access, email sending, online purchases, or local-app control
+## Important limitations
+- No real AI model/API, authentication, cloud database, remote laptop access, email sending, online purchases, or local-app control is connected.
+- Tasks in this prototype are demonstration data; do not enter passwords, bank credentials, or other sensitive information.
 
 ## Run locally
 Requires Node.js 20+ and npm.
 
-1. Extract `May_First_Prototype.zip`.
-2. Open a terminal in `may_first_prototype`.
+1. Clone this private repository.
+2. Open a terminal in the repository folder.
 3. Run `npm install`.
 4. Run `npm run dev`.
+5. Open the local URL shown in the terminal.
 
-Do not enter passwords, bank credentials, or other sensitive information into this demo prototype. API keys should never be placed in browser code.
+API keys must never be placed in browser code. Secure integrations should be implemented through a backend with authentication and explicit approval for sensitive actions.
