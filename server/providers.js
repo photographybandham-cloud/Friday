@@ -7,8 +7,8 @@ Do not claim to remember conversations outside the messages provided in the curr
 Do not request passwords, API keys, banking PINs, or full payment credentials.`
 
 const RETRYABLE_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504])
-const MAX_GEMINI_RETRIES = 2
-const GEMINI_TIMEOUT_MS = 90000
+const MAX_GEMINI_RETRIES = 1
+const GEMINI_TIMEOUT_MS = 45000
 
 function wait(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds))
@@ -65,7 +65,7 @@ async function callGemini(messages) {
       if (!isRetryableNetworkError(cause) || attempt === MAX_GEMINI_RETRIES) {
         const error = new Error(
           cause?.name === 'TimeoutError' || cause?.name === 'AbortError'
-            ? 'Gemini request timed out after 90 seconds.'
+            ? 'Gemini took too long to respond. Please try again in a moment.'
             : 'Could not connect to the Gemini API.',
         )
         error.status = cause?.name === 'TimeoutError' || cause?.name === 'AbortError' ? 504 : 502
