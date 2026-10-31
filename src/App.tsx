@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Sparkles, Wallet, BriefcaseBusiness, Image, Compass, BrainCircuit, Plus, Send, ShieldCheck } from 'lucide-react'
+import { Sparkles, Wallet, BriefcaseBusiness, Image, Compass, BrainCircuit, Plus, Send, ShieldCheck, RotateCcw } from 'lucide-react'
 
 const modules = [
   ['Personal Finance', 'Plan, track and build better money habits.', Wallet],
@@ -11,13 +11,16 @@ const modules = [
 
 type Message = { role: 'user' | 'assistant'; content: string }
 
+const welcomeMessage: Message = {
+  role: 'assistant',
+  content: 'Hi! I’m May. My backend connection is being checked. Send me a message when it is ready.',
+}
+
 export default function App() {
   const [tasks, setTasks] = useState(['Review today’s priorities', 'Plan one photography post'])
   const [draft, setDraft] = useState('')
   const [input, setInput] = useState('')
-  const [chat, setChat] = useState<Message[]>([
-    { role: 'assistant', content: 'Hi! I’m May. My backend connection is being checked. Send me a message when it is ready.' },
-  ])
+  const [chat, setChat] = useState<Message[]>([welcomeMessage])
   const [apiStatus, setApiStatus] = useState<'checking' | 'connected' | 'key-missing' | 'offline'>('checking')
   const [provider, setProvider] = useState('unknown')
   const [sending, setSending] = useState(false)
@@ -45,11 +48,15 @@ export default function App() {
     setInput('')
     setSending(true)
 
+    // Keep the welcome message in the UI, but don't send it as conversation context.
+    // The API receives only the latest 20 actual conversation messages.
+    const conversation = nextMessages.filter((message, index) => !(index === 0 && message === welcomeMessage)).slice(-20)
+
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.slice(-20) }),
+        body: JSON.stringify({ messages: conversation }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'May could not respond. Please try again.')
@@ -62,6 +69,14 @@ export default function App() {
     }
   }
 
+  function clearConversation() {
+    if (sending) return
+    setChat([{
+      role: 'assistant',
+      content: 'Conversation cleared. I’m ready for a fresh start. What would you like to work on?',
+    }])
+  }
+
   const statusText = apiStatus === 'checking'
     ? 'CHECKING BACKEND'
     : apiStatus === 'connected'
@@ -70,12 +85,14 @@ export default function App() {
         ? `${provider.toUpperCase()} KEY NEEDED`
         : 'BACKEND OFFLINE'
 
+  const conversationCount = chat.filter((message) => message !== welcomeMessage).length
+
   return <div className="app">
     <aside>
       <div className="brand"><Sparkles/> <b>may<span>.</span></b></div>
       <p>PERSONAL WORKSPACE</p>
       <a href="#overview">Overview</a><a href="#tasks">My tasks</a><a href="#modules">My modules</a><a href="#chat">Talk to May</a>
-      <div className="safe"><ShieldCheck/><b>Your space, your control</b><small>Chat is not saved by this prototype.</small></div>
+      <div className="safe"><ShieldCheck/><b>Your space, your control</b><small>Conversation stays in this browser session and is not saved to a database.</small></div>
     </aside>
     <main id="overview">
       <header>Workspace / Overview <span>{statusText}</span></header>
@@ -87,7 +104,7 @@ export default function App() {
       <section id="modules"><small className="label">YOUR TOOLKIT</small><h2>Modules built around you</h2><div className="grid">{modules.map(([name, desc, Icon]) => <article className="module" key={name}><Icon/><h3>{name}</h3><p>{desc}</p></article>)}</div></section>
       <section className="work">
         <article id="tasks" className="panel"><h2>Today’s tasks</h2><form onSubmit={(event) => { event.preventDefault(); if (draft.trim()) { setTasks((current) => [...current, draft.trim()]); setDraft('') } }}><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Add a task…"/><button type="submit" aria-label="Add task"><Plus/></button></form>{tasks.map((task, index) => <label className="task" key={index}><input type="checkbox"/><span>{task}</span></label>)}</article>
-        <article id="chat" className="panel"><h2>Talk to May</h2><div className="chat">{chat.map((message, index) => <p key={index}><b>{message.role === 'user' ? 'You' : 'May'}:</b> {message.content}</p>)}</div><form onSubmit={sendMessage}><input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask May…" disabled={sending}/><button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send/></button></form><small>{sending ? 'May is thinking…' : apiStatus === 'key-missing' ? 'Backend connected. Add an API key on the server to enable AI replies.' : apiStatus === 'offline' ? 'Backend is offline. Start it with npm run dev:server.' : 'Messages are sent to your local May backend; chat is not stored.'}</small></article>
+        <article id="chat" className="panel"><div className="chat-heading"><h2>Talk to May</h2><button type="button" className="clear-chat" onClick={clearConversation} disabled={sending}><RotateCcw size={15}/> New chat</button></div><div className="chat" aria-live="polite">{chat.map((message, index) => <p key={index}><b>{message.role === 'user' ? 'You' : 'May'}:</b> {message.content}</p>)}</div><form onSubmit={sendMessage}><input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask May…" disabled={sending}/><button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send/></button></form><small>{sending ? 'May is thinking…' : apiStatus === 'key-missing' ? 'Backend connected. Add an API key on the server to enable AI replies.' : apiStatus === 'offline' ? 'Backend is offline. Start it with npm run dev:server.' : `May can use the latest 20 messages in this chat for context. ${conversationCount} messages in this session. This chat is not saved.`}</small></article>
       </section>
       <footer><ShieldCheck/> Avoid entering passwords, bank details, or other sensitive information.</footer>
     </main>
