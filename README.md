@@ -1,48 +1,46 @@
-# May — First Prototype
+# May — Personal Assistant Prototype
 
-A responsive React + TypeScript + Vite front-end prototype for the May personal assistant concept.
+May is a React + TypeScript + Vite workspace with a Node.js API for OpenAI or Gemini chat.
 
-## Included in this repository
-- Dashboard for Personal Finance, Career & Work, Photography Growth, Daily Planning, and Research
-- Demo chat UI (responses are scripted; no real AI provider is connected)
-- Task list UI
-- Responsive styling
+## Included
+- Dashboard modules for Personal Finance, Career & Work, Photography Growth, Daily Planning, and Research
+- Chat UI connected to the backend API
+- Local task list (in-memory only)
+- Provider selection through environment variables
 
-## Important limitations
-- No real AI model/API, authentication, cloud database, remote laptop access, email sending, online purchases, or local-app control is connected.
-- Tasks in this prototype are demonstration data; do not enter passwords, bank credentials, or other sensitive information.
+## Current limitations
+- No user authentication or persistent chat/task database
+- Chat history exists only in the current browser session
+- No remote laptop access, email sending, online purchasing, or local-app control
+- Do not enter passwords, bank credentials, API keys, or other sensitive information in chat
 
 ## Run locally
+
 Requires Node.js 20+ and npm.
 
-1. Clone this private repository.
-2. Open a terminal in the repository folder.
-3. Run `npm install`.
-4. Run `npm run dev`.
-5. Open the local URL shown in the terminal.
+1. Clone the repository and open its root folder in a terminal.
+2. Run `npm install`.
+3. Copy `server/.env.example` to a file named `.env` in the repository root.
+4. Set `AI_PROVIDER=gemini` or `AI_PROVIDER=openai`, then add the matching API key and model.
+5. Start the API in one terminal: `npm run dev:server` (default port 8787).
+6. Start the frontend in another terminal: `npm run dev`.
+7. Open the Vite URL printed in the frontend terminal.
 
-API keys must never be placed in browser code. Secure integrations should be implemented through a backend with authentication and explicit approval for sensitive actions.
+Never put provider API keys in browser-side files or commit the root `.env` file. The backend reads environment variables from the process working directory.
 
-## May AI backend foundation
+## API
+- `GET /api/health` reports the selected provider and whether its key is configured. It never returns the key.
+- `POST /api/chat` accepts 1–20 user/assistant messages, with the last message from the user.
+- The backend applies Helmet headers, CORS allowlisting, JSON body limits, rate limiting, and request validation.
+- Provider calls are made server-side. There is no silent provider fallback.
 
-The `server/` directory contains a Node.js API with an explicit provider selector for OpenAI or Gemini.
+If Vite starts on a port other than `5173`, add that exact origin to `ALLOWED_ORIGINS` in the root `.env`, for example `http://localhost:5174`, then restart the backend.
 
-### Backend setup
+## Tests and build
+- Run unit tests: `npm test`
+- Run the TypeScript check and production frontend build: `npm run build`
 
-1. Install dependencies from the project root:
-   `npm install`
-2. Copy `server/.env.example` to `server/.env`.
-3. Set `AI_PROVIDER=openai` or `AI_PROVIDER=gemini`.
-4. Add the matching provider key to `server/.env`. Keep this file private and never commit it.
-5. Start the API with `npm run dev:server`. It listens on `http://localhost:8787`.
+The provider unit tests mock network requests; they do not validate a live provider key, external network connectivity, or Gemini service availability.
 
-### API endpoints
-
-- `GET /api/health` reports whether the selected provider key is configured (it never returns the key).
-- `POST /api/chat` accepts a `messages` array containing user and assistant text messages.
-
-The backend uses Helmet security headers, a localhost-only default CORS origin, JSON body limits, request rate limiting, and request validation. It does not store chat messages. Only the selected provider is called; there is no silent provider fallback.
-
-### Current limitations
-
-This is the backend foundation only. The existing browser chat UI is not yet connected to it. API keys are not included. Real provider requests require a valid key and may incur provider charges. This prototype does not yet include user authentication, persistent chat storage, production deployment controls, or authorization for laptop actions.
+## Security before public deployment
+This prototype has no user authentication, authorization, or persistent session isolation. Do not expose the API publicly until authentication, abuse controls, secret management, HTTPS, and deployment-specific CORS/rate-limit settings are implemented and reviewed.
