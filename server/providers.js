@@ -8,9 +8,16 @@ Do not request passwords, API keys, banking PINs, or full payment credentials.`
 
 const RETRYABLE_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504])
 const MAX_GEMINI_RETRIES = 2
+const GEMINI_TIMEOUT_MS = 90000
 
 function wait(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds))
+}
+
+function isRetryableNetworkError(error) {
+  return error?.name === 'TimeoutError'
+    || error?.name === 'AbortError'
+    || error instanceof TypeError
 }
 
 async function callOpenAI(messages) {
@@ -46,14 +53,30 @@ async function callGemini(messages) {
   })
 
   for (let attempt = 0; attempt <= MAX_GEMINI_RETRIES; attempt += 1) {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.geminiApiKey },
-      body: requestBody,
-      signal: AbortSignal.timeout(45000),
-    })
-    const data = await response.json().catch(() => ({}))
+    let response
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.geminiApiKey },
+        body: requestBody,
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      })
+    } catch (cause) {
+      if (!isRetryableNetworkError(cause) || attempt === MAX_GEMINI_RETRIES) {
+        const error = new Error(
+          cause?.name === 'TimeoutError' || cause?.name === 'AbortError'
+            ? 'Gemini request timed out after 90 seconds.'
+            : 'Could not connect to the Gemini API.',
+        )
+        error.status = cause?.name === 'TimeoutError' || cause?.name === 'AbortError' ? 504 : 502
+        throw error
+      }
 
+      await wait(1000 * (attempt + 1))
+      continue
+    }
+
+    const data = await response.json().catch(() => ({}))
     if (response.ok) {
       return data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('').trim()
         || 'I could not create a response. Please try again.'
