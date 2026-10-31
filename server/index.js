@@ -56,10 +56,12 @@ app.post('/api/chat', async (request, response) => {
     })
     const status = Number.isInteger(error.status) ? error.status : 502
     const message = status === 503
-      ? error.message
+      ? 'Gemini is temporarily experiencing high demand. Please wait a minute and try again.'
       : status === 429
-        ? 'The selected AI provider rate limit was reached. Please wait and try again.'
-        : 'The AI provider could not complete the request. Please check server configuration and try again.'
+        ? 'The selected AI provider rate limit was reached. Please wait before trying again.'
+        : status === 504
+          ? 'The AI provider took too long to respond. Please try again.'
+          : 'The AI provider could not complete the request. Please check the server logs and try again.'
     return response.status(status).json({ error: message })
   }
 })
