@@ -55,13 +55,19 @@ app.post('/api/chat', async (request, response) => {
       message: error?.message || 'Unknown provider error',
     })
     const status = Number.isInteger(error.status) ? error.status : 502
-    const message = status === 503
-      ? 'Gemini is temporarily experiencing high demand. Please wait a minute and try again.'
-      : status === 429
-        ? 'The selected AI provider rate limit was reached. Please wait before trying again.'
-        : status === 504
-          ? 'The AI provider took too long to respond. Please try again.'
-          : 'The AI provider could not complete the request. Please check the server logs and try again.'
+    const message = status === 401 || status === 403
+      ? 'The AI provider rejected the API credentials. Check the server-side API key and its permissions.'
+      : status === 404
+        ? 'The configured AI model was not found or is unavailable to this API key. Check the model name in the server environment settings.'
+        : status === 400
+          ? 'The AI provider rejected the request. Check the configured model and request settings.'
+          : status === 503
+            ? 'The AI provider is temporarily unavailable or experiencing high demand. Please try again shortly.'
+            : status === 429
+              ? 'The selected AI provider rate limit was reached. Please wait before trying again.'
+              : status === 504
+                ? 'The AI provider took too long to respond. Please try again.'
+                : 'The AI provider could not complete the request. Please check the server logs and try again.'
     return response.status(status).json({ error: message })
   }
 })
