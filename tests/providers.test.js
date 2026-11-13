@@ -104,3 +104,31 @@ test('OpenAI success returns the assistant message', async () => {
   const reply = await generateReply([{ role: 'user', content: 'Hello' }])
   assert.equal(reply, 'Hello from OpenAI.')
 })
+
+test('Gemini missing model errors preserve HTTP 404 for actionable server guidance', async () => {
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls += 1
+    return new Response(JSON.stringify({
+      error: { message: 'Model not found for this API key.' },
+    }), { status: 404 })
+  }
+
+  await assert.rejects(
+    generateReply([{ role: 'user', content: 'Hello' }]),
+    (error) => error.status === 404 && error.message === 'Model not found for this API key.',
+  )
+  assert.equal(calls, 1)
+})
+
+test('OpenAI provider errors preserve HTTP status and provider message', async () => {
+  config.provider = 'openai'
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    error: { message: 'Invalid API key.' },
+  }), { status: 401 })
+
+  await assert.rejects(
+    generateReply([{ role: 'user', content: 'Hello' }]),
+    (error) => error.status === 401 && error.message === 'Invalid API key.',
+  )
+})
