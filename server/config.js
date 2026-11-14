@@ -10,8 +10,12 @@ export const config = {
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
   allowedOrigins,
+  sessionCookieName: 'may_session',
+  sessionDurationMs: 7 * 24 * 60 * 60 * 1000,
+  isProduction: process.env.NODE_ENV === 'production',
 }
 
 if (!['openai', 'gemini'].includes(config.provider)) {
   throw new Error('AI_PROVIDER must be either "openai" or "gemini".')
 }
+
