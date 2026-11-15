@@ -303,3 +303,55 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* VOICE COMMUNICATION */
+.command-input .voice-control {
+  width: 34px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #8ecbdc;
+  border: 1px solid rgba(76, 190, 222, .28);
+  background: rgba(14, 49, 66, .72);
+  transition: .2s ease;
+}
+.command-input .voice-control:hover:not(:disabled) {
+  color: var(--cyan);
+  border-color: var(--line-strong);
+  box-shadow: 0 0 14px rgba(85, 228, 255, .12);
+}
+.command-input .voice-control.listening {
+  color: #06131b;
+  border-color: #8af1ff;
+  background: var(--cyan);
+  animation: voicePulse 1.2s ease-in-out infinite;
+}
+.command-input .voice-control:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+.voice-active-dot {
+  animation: voicePulse 1.2s ease-in-out infinite;
+}
+.voice-feedback {
+  margin: 8px 0 0;
+  color: #ffc1a5;
+  font: 9px/1.5 var(--mono);
+}
+.voice-privacy-note {
+  margin: 8px 0 0;
+  color: #4f7486;
+  font: 7px/1.6 var(--mono);
+  letter-spacing: .25px;
+}
+@keyframes voicePulse {
+  0%, 100% { opacity: .72; box-shadow: 0 0 0 0 rgba(85, 228, 255, .1); }
+  50% { opacity: 1; box-shadow: 0 0 0 5px rgba(85, 228, 255, .12); }
+}
+@media (max-width: 480px) {
+  .command-input { gap: 6px; padding-inline: 6px; }
+  .command-input .voice-control, .command-input button { width: 32px; height: 32px; }
+  .voice-privacy-note { font-size: 6px; }
+}
