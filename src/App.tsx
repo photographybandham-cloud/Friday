@@ -873,7 +873,7 @@ export default function App() {
               <button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send size={17} /></button>
             </form>
             {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
-            <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY FRIDAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY FRIDAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY FRIDAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT FRIDAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
+            <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY FRIDAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY FRIDAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY FRIDAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT CAN BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
         </section>
