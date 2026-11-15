@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Activity,
   AudioLines,
@@ -11,6 +11,8 @@ import {
   Image as ImageIcon,
   LockKeyhole,
   LogOut,
+  Mic,
+  MicOff,
   Orbit,
   Plus,
   Radar,
@@ -18,6 +20,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  VolumeX,
   Wallet,
   Zap,
 } from 'lucide-react'
@@ -33,6 +36,23 @@ const modules = [
 type Message = { role: 'user' | 'assistant'; content: string }
 type User = { id: string; email: string; createdAt?: string }
 type ApiStatus = 'checking' | 'connected' | 'key-missing' | 'offline'
+
+type SpeechRecognitionResultLike = { transcript: string }
+type SpeechRecognitionEventLike = { results: ArrayLike<ArrayLike<SpeechRecognitionResultLike>> }
+type SpeechRecognitionErrorLike = { error: string }
+type SpeechRecognitionLike = {
+  lang: string
+  interimResults: boolean
+  maxAlternatives: number
+  onstart: (() => void) | null
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: ((event: SpeechRecognitionErrorLike) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort: () => void
+}
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
 
 const welcomeMessage: Message = {
   role: 'assistant',
@@ -172,6 +192,11 @@ export default function App() {
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
   const [chatNotice, setChatNotice] = useState('')
+  const [isListening, setIsListening] = useState(false)
+  const [isSpeaking, setIsSpeaking] = useState(false)
+  const [speechSupported, setSpeechSupported] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const [provider, setProvider] = useState('unknown')
   const [sending, setSending] = useState(false)
@@ -215,6 +240,108 @@ export default function App() {
     initialize()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    const browserWindow = window as Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor
+      webkitSpeechRecognition?: SpeechRecognitionConstructor
+    }
+    setSpeechSupported(Boolean(browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition))
+
+    return () => {
+      recognitionRef.current?.abort()
+      window.speechSynthesis?.cancel()
+    }
+  }, [])
+
+  function stopListening() {
+    recognitionRef.current?.stop()
+    setIsListening(false)
+  }
+
+  function stopSpeaking() {
+    window.speechSynthesis?.cancel()
+    setIsSpeaking(false)
+  }
+
+  function speakReply(text: string) {
+    if (!('speechSynthesis' in window)) {
+      setVoiceError('Speech output is not supported by this browser.')
+      return
+    }
+
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = navigator.language || 'en-IN'
+    utterance.rate = 1
+    utterance.pitch = 1
+    utterance.onstart = () => setIsSpeaking(true)
+    utterance.onend = () => setIsSpeaking(false)
+    utterance.onerror = () => {
+      setIsSpeaking(false)
+      setVoiceError('May could not play the spoken response. You can still read it in the chat.')
+    }
+    window.speechSynthesis.speak(utterance)
+  }
+
+  function startListening() {
+    const browserWindow = window as Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor
+      webkitSpeechRecognition?: SpeechRecognitionConstructor
+    }
+    const Recognition = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition
+
+    if (!Recognition) {
+      setVoiceError('Voice input is not supported here. Please use a recent version of Chrome or Edge.')
+      return
+    }
+
+    stopSpeaking()
+    setVoiceError('')
+    const recognition = new Recognition()
+    recognition.lang = navigator.language || 'en-IN'
+    recognition.interimResults = false
+    recognition.maxAlternatives = 1
+    recognition.onstart = () => setIsListening(true)
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0]?.transcript || '')
+        .join(' ')
+        .trim()
+
+      if (!transcript) {
+        setVoiceError('I could not hear a clear phrase. Please try again.')
+        return
+      }
+
+      setInput(transcript)
+      void submitMessage(transcript, true)
+    }
+    recognition.onerror = (event) => {
+      const messages: Record<string, string> = {
+        'not-allowed': 'Microphone permission was denied. Allow microphone access in your browser settings.',
+        'service-not-allowed': 'The browser speech recognition service is unavailable.',
+        'no-speech': 'No speech was detected. Please try speaking again.',
+        'audio-capture': 'No microphone was found. Check your microphone connection.',
+        network: 'The browser speech recognition service reported a network error.',
+      }
+      setVoiceError(messages[event.error] || `Voice input failed: ${event.error}`)
+      setIsListening(false)
+    }
+    recognition.onend = () => {
+      setIsListening(false)
+      if (recognitionRef.current === recognition) recognitionRef.current = null
+    }
+
+    recognitionRef.current = recognition
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+      setVoiceError('May could not start the microphone. Please try again.')
+    }
+  }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -260,14 +387,14 @@ export default function App() {
     }
   }
 
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const content = input.trim()
+  async function submitMessage(rawContent: string, speakResponse = false) {
+    const content = rawContent.trim()
     if (!content || sending || !user) return
 
     const nextMessages: Message[] = [...chat, { role: 'user', content }]
     setChat(nextMessages)
     setChatNotice('')
+    setVoiceError('')
     setInput('')
     setSending(true)
 
@@ -294,6 +421,7 @@ export default function App() {
 
       setChat((current) => [...current, { role: 'assistant', content: data.reply }])
       setChatNotice('')
+      if (speakResponse && typeof data.reply === 'string') speakReply(data.reply)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not reach May backend.'
       setChatNotice(`Connection notice: ${message}`)
@@ -302,8 +430,16 @@ export default function App() {
     }
   }
 
+  function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void submitMessage(input)
+  }
+
   function clearConversation() {
     if (sending) return
+    stopListening()
+    stopSpeaking()
+    setVoiceError('')
     setChat([])
     setChatNotice('Conversation cleared. I’m ready for a fresh start. What would you like to work on?')
   }
@@ -430,7 +566,7 @@ export default function App() {
 
           <article className="hud-panel chat-panel" id="chat">
             <div className="panel-heading"><div><span className="section-code">DIRECT LINK / 04</span><h2>Communicate with May</h2></div><button className="new-chat" type="button" onClick={clearConversation} disabled={sending}><RotateCcw size={14} /> RESET</button></div>
-            <div className="chat-state"><span className="status-dot" /> ENCRYPTED CHANNEL <span>·</span> {sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
+            <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {isListening ? 'LISTENING' : isSpeaking ? 'MAY IS SPEAKING' : sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
             <div className="hud-chat" aria-live="polite">
               {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
               {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
@@ -438,9 +574,26 @@ export default function App() {
             </div>
             <form className="command-input" onSubmit={sendMessage}>
               <span className="input-prompt">›</span>
-              <input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Transmit a command to May…" disabled={sending} />
+              <input value={input} onChange={(event) => setInput(event.target.value)} placeholder={isListening ? 'Listening to your voice…' : 'Transmit a command to May…'} disabled={sending} />
+              <button
+                type="button"
+                className={`voice-control${isListening ? ' listening' : ''}`}
+                onClick={isListening ? stopListening : startListening}
+                disabled={!speechSupported || sending}
+                aria-label={isListening ? 'Stop listening' : 'Start voice input'}
+                title={isListening ? 'Stop listening' : 'Speak to May'}
+              >
+                {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+              </button>
+              {isSpeaking && (
+                <button type="button" className="voice-control" onClick={stopSpeaking} aria-label="Stop May speaking" title="Stop May speaking">
+                  <VolumeX size={16} />
+                </button>
+              )}
               <button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send size={17} /></button>
             </form>
+            {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
+            <p className="voice-privacy-note">VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE. DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
         </section>
