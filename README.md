@@ -5,12 +5,13 @@ FRIDAY is a React + TypeScript + Vite workspace with a Node.js API for OpenAI or
 ## Included
 - Dashboard modules for Personal Finance, Career & Work, Photography Growth, Daily Planning, and Research
 - Chat UI connected to the backend API
-- Time-aware Operator greeting with browser voice playback and replay fallback
+- Time-aware Operator greeting with a local Piper neural voice (English and Telugu) and replay fallback
 - Specialist agent registry and sequential agent-to-agent handoffs coordinated by FRIDAY
 - Agent command-centre cards showing real final execution statuses
 - Agent architecture and privacy boundaries documented in `docs/agent-architecture.md`
 - Local task list (in-memory only)
 - Provider selection through environment variables
+- Optional offline bilingual Piper text-to-speech; speech generation runs on the machine hosting the backend
 
 ## Current limitations
 - Account authentication and secure session handling are implemented; chat and task history remain in the current browser session
@@ -32,6 +33,22 @@ Requires Node.js 20+ and npm.
 8. Open the Vite URL printed in the frontend terminal.
 
 Never put provider API keys in browser-side files or commit the root `.env` file. The backend reads environment variables from the process working directory.
+
+## Optional free local voice setup (English + Telugu)
+
+FRIDAY can speak using Piper without a paid TTS API. Piper runs on the same machine as the Node backend. For a local development setup, spoken reply text stays on that computer during speech generation. Download the Piper runtime and two female voice model pairs (each model needs both an `.onnx` file and its matching `.onnx.json` config file) once, then keep them on a local drive.
+
+Suggested voices:
+- English: Amy, medium quality. [Model](https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx) · [Config](https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx.json)
+- Telugu: Maya, medium quality. [Model](https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/te_IN-maya-medium.onnx) · [Config](https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/te_IN-maya-medium.onnx.json)
+
+Review the voice model cards and licenses before redistributing the models. Voice quality and speed vary by model and hardware. FRIDAY routes replies containing Telugu script to the Telugu voice and other replies to English. Hindi can be added later by adding a Hindi model and extending the language allowlist.
+
+Install Piper in a Python environment with `py -m pip install piper-tts`, then verify `piper --help` works in the same terminal used to start the backend. If the command is not on PATH, set `PIPER_COMMAND` to the full path of `piper.exe`. Place the two voice pairs together in a local folder. Set `PIPER_COMMAND`, `PIPER_EN_MODEL`, and `PIPER_TE_MODEL` in the private root `.env`; the example file shows the expected format. Restart `npm run dev:server` after changing `.env`. Never commit model files or `.env`.
+
+For this laptop, use a folder on a drive with enough free space (for example `D:\\FRIDAY\\voice-models`) instead of the nearly full system drive. Each medium model is about 63 MB. The browser still handles microphone speech recognition separately; only FRIDAY's spoken replies use local Piper.
+
+If FRIDAY is deployed to a cloud server later, Piper will run on that server unless a local companion agent is added. Do not assume cloud hosting keeps voice text on your laptop.
 
 ## API
 - `GET /api/health` reports the selected provider and whether its key is configured. It never returns the key.
