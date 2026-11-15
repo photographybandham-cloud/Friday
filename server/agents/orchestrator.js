@@ -48,6 +48,7 @@ export async function coordinateAgents(messages) {
       `Your professional scope: ${agent.specialty}.`,
       agent.instructions,
       'Work only on the Operator request. Use earlier specialist handoffs as context, challenge errors respectfully, and return concise actionable findings. Do not claim external actions or research that you did not perform.',
+      conversationContext ? `Recent conversation context:\n${conversationContext}` : '',
       `Operator request:\n${clip(latest, 3500)}`,
       handoffContext ? `Previous agent handoffs:${handoffContext}` : '',
     ].filter(Boolean).join('\n\n')
