@@ -372,6 +372,8 @@ export default function App() {
   }
 
   async function handleLogout() {
+    stopListening()
+    stopSpeaking()
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
       if (!response.ok) throw new Error('Unable to log out. Please try again.')
@@ -579,7 +581,7 @@ export default function App() {
                 type="button"
                 className={`voice-control${isListening ? ' listening' : ''}`}
                 onClick={isListening ? stopListening : startListening}
-                disabled={!speechSupported || sending}
+                disabled={sending}
                 aria-label={isListening ? 'Stop listening' : 'Start voice input'}
                 title={isListening ? 'Stop listening' : 'Speak to May'}
               >
@@ -593,7 +595,7 @@ export default function App() {
               <button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send size={17} /></button>
             </form>
             {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
-            <p className="voice-privacy-note">VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE. DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
+            <p className="voice-privacy-note">{speechSupported ? "VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
         </section>
