@@ -36,6 +36,7 @@ Never put provider API keys in browser-side files or commit the root `.env` file
 ## API
 - `GET /api/health` reports the selected provider and whether its key is configured. It never returns the key.
 - `POST /api/chat` accepts 1–20 user/assistant messages, with the last message from the user.
+- `PATCH /api/auth/profile` updates the authenticated Operator's optional nickname (maximum 40 characters); send a blank nickname to clear it.
 - The backend applies Helmet headers, CORS allowlisting, JSON body limits, rate limiting, and request validation.
 - Provider calls are made server-side. There is no silent provider fallback.
 
