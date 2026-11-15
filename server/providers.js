@@ -8,7 +8,7 @@ Do not request passwords, API keys, banking PINs, or full payment credentials.`
 
 const RETRYABLE_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504])
 const MAX_GEMINI_RETRIES = 1
-const GEMINI_TIMEOUT_MS = 45000
+const GEMINI_TIMEOUT_MS = 90000
 
 function wait(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds))
@@ -49,7 +49,7 @@ async function callGemini(messages) {
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
     contents,
-    generationConfig: { temperature: 0.7 },
+    generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
   })
 
   for (let attempt = 0; attempt <= MAX_GEMINI_RETRIES; attempt += 1) {
@@ -62,13 +62,19 @@ async function callGemini(messages) {
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       })
     } catch (cause) {
+      const timedOut = cause?.name === 'TimeoutError' || cause?.name === 'AbortError'
+
+      // A client-side timeout has already waited for the full request window.
+      // Do not immediately repeat another long request; let the user retry.
+      if (timedOut) {
+        const error = new Error('Gemini did not respond within 90 seconds. Please try again shortly.')
+        error.status = 504
+        throw error
+      }
+
       if (!isRetryableNetworkError(cause) || attempt === MAX_GEMINI_RETRIES) {
-        const error = new Error(
-          cause?.name === 'TimeoutError' || cause?.name === 'AbortError'
-            ? 'Gemini took too long to respond. Please try again in a moment.'
-            : 'Could not connect to the Gemini API.',
-        )
-        error.status = cause?.name === 'TimeoutError' || cause?.name === 'AbortError' ? 504 : 502
+        const error = new Error('Could not connect to the Gemini API.')
+        error.status = 502
         throw error
       }
 
