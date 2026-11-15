@@ -247,8 +247,8 @@ export default function App() {
   const [speechSupported, setSpeechSupported] = useState(false)
   const [voiceError, setVoiceError] = useState('')
   const [voiceLanguage, setVoiceLanguage] = useState('en-IN')
-  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([])
-  const [selectedVoiceName, setSelectedVoiceName] = useState('')
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioUrlRef = useRef('')
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const [provider, setProvider] = useState('unknown')
@@ -319,32 +319,10 @@ export default function App() {
     }
     setSpeechSupported(Boolean(browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition))
 
-    const loadVoices = () => {
-      const allVoices = window.speechSynthesis?.getVoices() || []
-      // Browser voice metadata has no standard gender field. Keep only known
-      // feminine-presenting voice names; never fall back to an arbitrary voice.
-      const femaleVoices = allVoices.filter((voice) =>
-        /female|samantha|zira|jenny|aria|heera|neerja|aditi|raveena|priya|susan|karen|moira|tessa|veena|lekha|eva|serena| victoria|hazel|sonia|natasha|ava|siri.*female/i.test(voice.name)
-      )
-      setAvailableVoices(femaleVoices)
-      setSelectedVoiceName((current) => {
-        if (current && femaleVoices.some((voice) => voice.name === current)) return current
-        const languageMatch = femaleVoices.find((voice) =>
-          voice.lang.toLowerCase() === voiceLanguage.toLowerCase()
-          || voice.lang.toLowerCase().startsWith(voiceLanguage.toLowerCase().slice(0, 2))
-        )
-        const englishFemaleFallback = femaleVoices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
-        return (languageMatch || englishFemaleFallback || femaleVoices[0])?.name || ''
-      })
-    }
-
-    loadVoices()
-    if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadVoices
-
     return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = null
       recognitionRef.current?.abort()
-      window.speechSynthesis?.cancel()
+      audioRef.current?.pause()
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
     }
   }, [])
 
@@ -354,46 +332,63 @@ export default function App() {
   }
 
   function stopSpeaking() {
-    window.speechSynthesis?.cancel()
+    audioRef.current?.pause()
+    audioRef.current = null
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+    audioUrlRef.current = ''
     setIsSpeaking(false)
   }
 
-  function speakReply(text: string) {
-    if (!('speechSynthesis' in window)) {
-      setVoiceError('Speech output is not supported by this browser.')
-      return
-    }
+  async function speakReply(text: string) {
+    stopSpeaking()
+    setVoiceError('')
+    try {
+      // Telugu-script replies use the Telugu female model; all other replies use English.
+      const language = /[\\u0C00-\\u0C7F]/.test(text) ? 'te' : 'en'
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 2500), language }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Local female voice is not configured yet.')
 
-    const selectedVoice = availableVoices.find((voice) => voice.name === selectedVoiceName)
-    if (!selectedVoice) {
-      setVoiceError('No supported female voice is available in your browser. Install or enable a female voice in Windows speech settings, then refresh FRIDAY. FRIDAY will not switch to a male or unknown voice.')
-      return
-    }
-
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.voice = selectedVoice
-    utterance.lang = selectedVoice.lang
-    // A slightly slower pace and restrained pitch sound less synthetic on many system voices.
-    utterance.rate = 0.94
-    utterance.pitch = 1.02
-    utterance.onstart = () => { setIsSpeaking(true); setGreetingNeedsTap(false) }
-    utterance.onend = () => {
+      const audioBlob = await response.blob()
+      const audioUrl = URL.createObjectURL(audioBlob)
+      audioUrlRef.current = audioUrl
+      const audio = new Audio(audioUrl)
+      audioRef.current = audio
+      audio.onplay = () => { setIsSpeaking(true); setGreetingNeedsTap(false) }
+      audio.onended = () => {
+        setIsSpeaking(false)
+        audioRef.current = null
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+        audioUrlRef.current = ''
+        if (wakeWordEnabledRef.current) {
+          wakeWordPausedRef.current = false
+          window.setTimeout(() => startWakeWordListening(), 450)
+        }
+      }
+      audio.onerror = () => {
+        setIsSpeaking(false)
+        setVoiceError('FRIDAY generated voice audio, but the browser could not play it.')
+      }
+      await audio.play()
+    } catch (error) {
       setIsSpeaking(false)
+      const message = error instanceof Error ? error.message : 'FRIDAY could not generate local speech.'
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        setGreetingNeedsTap(true)
+        setVoiceError('Your browser blocked automatic audio. Press the greeting or voice preview button to play it.')
+      } else {
+        setVoiceError(message)
+      }
       if (wakeWordEnabledRef.current) {
         wakeWordPausedRef.current = false
         window.setTimeout(() => startWakeWordListening(), 450)
       }
     }
-    utterance.onerror = () => {
-      setIsSpeaking(false)
-      setVoiceError('FRIDAY could not play the spoken response. You can still read it in the chat.')
-      if (wakeWordEnabledRef.current) {
-        wakeWordPausedRef.current = false
-        window.setTimeout(() => startWakeWordListening(), 450)
-      }
-    }
-    window.speechSynthesis.speak(utterance)
   }
 
   function startListening() {
@@ -870,19 +865,15 @@ export default function App() {
             <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {wakeWordEnabled ? (wakeCommandPending ? 'WAKE PHRASE HEARD — AWAITING COMMAND' : isListening ? 'HEY FRIDAY LISTENING' : 'HEY FRIDAY PAUSED') : isListening ? 'LISTENING' : isSpeaking ? 'FRIDAY IS SPEAKING' : sending ? 'FRIDAY IS PROCESSING' : 'READY FOR INPUT'}</div>
             <div className="voice-language-row">
               <button type="button" className={wakeWordEnabled ? 'voice-control listening' : 'voice-control'} onClick={wakeWordEnabled ? disableWakeWord : enableWakeWord} aria-pressed={wakeWordEnabled} title={wakeWordEnabled ? 'Pause Hey FRIDAY wake-word listening' : 'Enable Hey FRIDAY wake-word listening'}>{wakeWordEnabled ? <MicOff size={14} /> : <Mic size={14} />} {wakeWordEnabled ? 'HEY FRIDAY ON' : 'ENABLE HEY FRIDAY'}</button>
-              <label htmlFor="voice-language">VOICE LANGUAGE</label>
+              <label htmlFor="voice-language">INPUT LANGUAGE</label>
               <select id="voice-language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)}>
                 <option value="en-IN">English (India)</option>
                 <option value="te-IN">తెలుగు</option>
               </select>
-              <label htmlFor="friday-voice">FRIDAY'S VOICE</label>
-              <select id="friday-voice" value={selectedVoiceName} onChange={(event) => setSelectedVoiceName(event.target.value)} disabled={availableVoices.length === 0}>
-                {availableVoices.length === 0 && <option value="">No female voice available</option>}
-                {availableVoices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} ({voice.lang})</option>)}
-              </select>
-              <button type="button" className="voice-control" onClick={() => speakReply("Hello, I'm FRIDAY. I'm here and ready to help you.")} disabled={availableVoices.length === 0} aria-label="Preview FRIDAY's selected voice" title="Preview selected voice"><Volume2 size={14} /></button>
+              <span className="voice-privacy-note">FRIDAY VOICE: LOCAL NEURAL FEMALE · ENGLISH + తెలుగు · AUTO-DETECT</span>
+              <button type="button" className="voice-control" onClick={() => void speakReply("Hello, I'm FRIDAY. I'm here and ready to help you.")} aria-label="Preview FRIDAY's voice" title="Preview FRIDAY voice"><Volume2 size={14} /></button>
             </div>
-            <p className="voice-privacy-note">{availableVoices.some((voice) => voice.name === selectedVoiceName) ? `Selected voice: ${selectedVoiceName}. Voice gender labels are not standardised; use the preview to confirm.` : 'Waiting for your browser voice list.'}</p>
+            <p className="voice-privacy-note">Speech output uses the local Piper engine. The spoken text is processed on the machine running the FRIDAY backend; no paid TTS API is used.</p>
             {greetingNeedsTap && greetingText && (
               <button type="button" className="greeting-replay" onClick={() => speakReply(greetingText)}><Volume2 size={14} /> PLAY FRIDAY'S WELCOME GREETING</button>
             )}
