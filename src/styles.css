@@ -509,3 +509,14 @@ a { color: inherit; text-decoration: none; }
 .greeting-replay:hover { border-color: var(--cyan); box-shadow: 0 0 14px rgba(85, 228, 255, .12); }
 @media (max-width: 700px) { .agent-array { grid-template-columns: 1fr 1fr; gap: 8px; } .agent-card { padding: 12px; } .agent-card h3 { font-size: 12px; } .agent-card p { font-size: 9px; } }
 @media (max-width: 390px) { .agent-array { grid-template-columns: 1fr; } }
+
+
+/* FRIDAY Operator profile */
+.operator-profile { margin: 0 16px 14px; padding: 12px; border: 1px solid var(--line); background: rgba(5, 20, 31, .72); }
+.operator-profile label { display: block; margin-bottom: 8px; color: #7ba9bc; font: 9px var(--mono); letter-spacing: 1px; }
+.operator-profile-row { display: flex; gap: 6px; }
+.operator-profile-row input { min-width: 0; width: 100%; padding: 8px; color: var(--text); border: 1px solid var(--line); background: rgba(2, 12, 21, .8); outline: none; font-size: 11px; }
+.operator-profile-row input:focus { border-color: var(--cyan); }
+.operator-profile-row button { padding: 0 9px; border: 1px solid var(--line-strong); color: var(--cyan); background: rgba(20, 80, 100, .22); font: 9px var(--mono); }
+.operator-profile-row button:disabled { opacity: .5; cursor: wait; }
+.operator-profile small { display: block; margin-top: 7px; color: var(--muted); font-size: 9px; line-height: 1.5; }
