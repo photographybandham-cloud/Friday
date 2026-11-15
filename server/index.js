@@ -5,7 +5,7 @@ import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { config } from './config.js'
-import { generateReply } from './providers.js'
+import { coordinateAgents } from './agents/orchestrator.js'
 import authRoutes from './auth-routes.js'
 import { requireAuth } from './middleware.js'
 import { requireAllowedOrigin } from './origin-guard.js'
@@ -82,10 +82,12 @@ app.post('/api/chat', requireAuth, async (request, response) => {
   }
 
   try {
-    const reply = await generateReply(parsed.data.messages)
+    const result = await coordinateAgents(parsed.data.messages)
 
     return response.json({
-      reply,
+      reply: result.reply,
+      agents: result.agents,
+      delegated: result.delegated,
       provider: config.provider,
     })
   } catch (error) {
