@@ -43,16 +43,23 @@ function getOperatorName(user: User) {
   return user.nickname?.trim() || 'Operator'
 }
 
-function createGreeting(user: User) {
+function getTimeSalutation() {
   const hour = new Date().getHours()
-  const salutation = hour >= 5 && hour < 12
+  return hour >= 5 && hour < 12
     ? 'Good morning'
     : hour >= 12 && hour < 17
       ? 'Good afternoon'
       : hour >= 17 && hour < 21
         ? 'Good evening'
         : 'Good night'
-  return `${salutation}, ${getOperatorName(user)}. FRIDAY is online and ready to assist you. What would you like to work on?`
+}
+
+function createGreeting(user: User) {
+  return `${getTimeSalutation()}, ${getOperatorName(user)}. FRIDAY is online and ready to assist you. What would you like to work on?`
+}
+
+function createRefreshGreeting(user: User) {
+  return `${getTimeSalutation()}, ${getOperatorName(user)}. The refresh is complete, and all systems are ready. We can now start fresh and continue working on your plans. What shall we focus on today?`
 }
 
 type SpeechRecognitionResultLike = { transcript: string; isFinal?: boolean }
@@ -278,8 +285,8 @@ export default function App() {
         .then((data) => {
           if (active && data?.user) {
             setUser(data.user)
-            // Restore the welcome greeting when an existing login session is resumed.
-            const greeting = createGreeting(data.user)
+            // A restored browser session gets a distinct refresh-complete greeting.
+            const greeting = createRefreshGreeting(data.user)
             setGreetingText(greeting)
             setGreetingNeedsTap(true)
             setChat([{ role: 'assistant', content: greeting }])
