@@ -56,7 +56,7 @@ function createGreeting(user: User) {
 }
 
 type SpeechRecognitionResultLike = { transcript: string; isFinal?: boolean }
-type SpeechRecognitionEventLike = { results: ArrayLike<ArrayLike<SpeechRecognitionResultLike>> }
+type SpeechRecognitionEventLike = { results: ArrayLike<ArrayLike<SpeechRecognitionResultLike>>; resultIndex?: number }
 type SpeechRecognitionErrorLike = { error: string }
 type SpeechRecognitionLike = {
   lang: string
@@ -276,7 +276,14 @@ export default function App() {
           return response.json()
         })
         .then((data) => {
-          if (active && data?.user) setUser(data.user)
+          if (active && data?.user) {
+            setUser(data.user)
+            // Restore the welcome greeting when an existing login session is resumed.
+            const greeting = createGreeting(data.user)
+            setGreetingText(greeting)
+            setGreetingNeedsTap(true)
+            setChat([{ role: 'assistant', content: greeting }])
+          }
         })
         .catch(() => {
           if (active) setUser(null)
@@ -454,7 +461,10 @@ export default function App() {
       setVoiceError('')
     }
     recognition.onresult = (event) => {
+      // In continuous mode, browsers retain earlier results in event.results.
+      // Process only the newly reported results to avoid replaying old wake phrases.
       const finalText = Array.from(event.results)
+        .slice(event.resultIndex ?? 0)
         .filter((result) => result[0]?.isFinal !== false)
         .map((result) => result[0]?.transcript || '')
         .join(' ')
