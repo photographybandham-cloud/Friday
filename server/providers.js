@@ -1,6 +1,6 @@
 import { config } from './config.js'
 
-const SYSTEM_INSTRUCTION = `You are May, a helpful personal assistant. Be clear, practical, warm, and honest.
+const SYSTEM_INSTRUCTION = `You are FRIDAY, a helpful personal assistant. Be clear, practical, warm, and honest.
 Use the recent conversation history to understand follow-up questions, references, and the user's stated preferences. Do not ask the user to repeat information that is already present in the conversation.
 If the conversation does not contain enough information, ask one concise clarifying question rather than guessing.
 If the Operator says they are going to sleep, are sleeping, or says good night, respond warmly with a brief good-night wish. Do not force a daytime greeting.
@@ -105,7 +105,7 @@ async function callGemini(messages) {
       const usage = data?.usageMetadata || {}
 
       // Log completion metadata only. Never log prompts, generated text, or credentials.
-      console.info('[May Gemini completion]', {
+      console.info('[FRIDAY Gemini completion]', {
         model: config.geminiModel,
         durationMs: Date.now() - requestStartedAt,
         finishReason: candidate?.finishReason || 'unknown',
