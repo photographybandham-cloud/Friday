@@ -242,6 +242,7 @@ export default function App() {
   const wakeWordEnabledRef = useRef(false)
   const wakeWordPausedRef = useRef(false)
   const wakeCommandPendingRef = useRef(false)
+  const refreshGreetingAttemptedRef = useRef(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechSupported, setSpeechSupported] = useState(false)
   const [voiceError, setVoiceError] = useState('')
@@ -290,6 +291,13 @@ export default function App() {
             setGreetingText(greeting)
             setGreetingNeedsTap(true)
             setChat([{ role: 'assistant', content: greeting }])
+            // Best-effort automatic speech on session restore; the browser may still require activation.
+            if (!refreshGreetingAttemptedRef.current) {
+              refreshGreetingAttemptedRef.current = true
+              window.setTimeout(() => {
+                if (active) speakReply(greeting)
+              }, 300)
+            }
           }
         })
         .catch(() => {
@@ -478,20 +486,30 @@ export default function App() {
         .trim()
       if (!finalText) return
 
-      const wakeMatch = /\bhey\s+friday\b/i.test(finalText)
+      // Accept both "Hey FRIDAY" and a direct greeting such as "Good morning, FRIDAY".
+      // Telugu speech recognition may render the name as "ఫ్రైడే".
+      const wakePattern = /\b(?:hey\s+)?friday\b|ఫ్రైడే/i
+      const wakeMatch = wakePattern.test(finalText)
       if (!wakeCommandPendingRef.current && !wakeMatch) return
 
       const command = wakeCommandPendingRef.current
         ? finalText
-        : finalText.replace(/.*?\bhey\s+friday\b[,!:.\s-]*/i, '').trim()
+        : finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!:.\s-]*/i, '').trim()
 
       if (!command) {
-        wakeCommandPendingRef.current = true
-        setWakeCommandPending(true)
-        setVoiceError('I’m listening. What would you like me to do?')
+        // A wake phrase or greeting should receive a real visible and spoken acknowledgement.
+        wakeCommandPendingRef.current = false
+        setWakeCommandPending(false)
+        wakeWordPausedRef.current = true
+        recognition.stop()
+        setIsListening(false)
+        const operator = user ? getOperatorName(user) : 'Operator'
+        const acknowledgement = "I'm here, " + operator + ". Good to hear from you. What would you like to work on?"
+        setChat((current) => [...current, { role: 'user', content: finalText }, { role: 'assistant', content: acknowledgement }])
+        setVoiceError('')
+        speakReply(acknowledgement)
         return
       }
-
       wakeCommandPendingRef.current = false
       setWakeCommandPending(false)
       wakeWordPausedRef.current = true
