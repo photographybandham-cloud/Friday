@@ -25,6 +25,7 @@ export async function requireAuth(request, response, next) {
     request.user = {
       id: session.user.id,
       email: session.user.email,
+      nickname: session.user.nickname ?? null,
     }
 
     request.session = session
