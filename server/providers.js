@@ -50,7 +50,11 @@ async function callGemini(messages) {
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
     contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 2048,
+      thinkingConfig: { thinkingLevel: 'minimal' },
+    },
   })
 
   for (let attempt = 0; attempt <= MAX_GEMINI_RETRIES; attempt += 1) {
@@ -108,6 +112,7 @@ async function callGemini(messages) {
         replyLength: reply.length,
         promptTokenCount: usage.promptTokenCount ?? null,
         candidatesTokenCount: usage.candidatesTokenCount ?? null,
+        thoughtsTokenCount: usage.thoughtsTokenCount ?? null,
         totalTokenCount: usage.totalTokenCount ?? null,
       })
 
