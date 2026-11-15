@@ -32,7 +32,15 @@ try {
     httpStatus: response.status,
     elapsedMs: Date.now() - startedAt,
     ok: response.ok,
-    replyReceived: Boolean(data?.candidates?.[0]?.content?.parts?.length),
+    replyReceived: Boolean(data?.candidates?.[0]?.content?.parts?.some((part) => typeof part.text === 'string' && part.text.length > 0)),
+    finishReason: data?.candidates?.[0]?.finishReason || null,
+    candidateCount: data?.candidates?.length || 0,
+    replyLength: data?.candidates?.[0]?.content?.parts?.reduce((total, part) => total + (part.text?.length || 0), 0) || 0,
+    usage: data?.usageMetadata ? {
+      promptTokenCount: data.usageMetadata.promptTokenCount ?? null,
+      candidatesTokenCount: data.usageMetadata.candidatesTokenCount ?? null,
+      totalTokenCount: data.usageMetadata.totalTokenCount ?? null,
+    } : null,
     providerError: data?.error?.message || null,
   }, null, 2))
 
