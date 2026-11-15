@@ -44,7 +44,7 @@ export async function coordinateAgents(messages) {
       ? findings.map((item) => `\n\n${item.name} handoff:\n${clip(item.finding, 1800)}`).join('')
       : ''
     const specialistPrompt = [
-      `You are ${agent.name}, a specialist within May's coordinated agent team.`,
+      `You are ${agent.name}, a specialist within FRIDAY's coordinated agent team.`,
       `Your professional scope: ${agent.specialty}.`,
       agent.instructions,
       'Work only on the Operator request. Use earlier specialist handoffs as context, challenge errors respectfully, and return concise actionable findings. Do not claim external actions or research that you did not perform.',
@@ -77,7 +77,7 @@ export async function coordinateAgents(messages) {
   }
 
   const synthesisPrompt = [
-    'You are May, the central intelligence and chief coordinator.',
+    'You are FRIDAY, the central intelligence and chief coordinator.',
     'Synthesize the specialist handoffs into one coherent, useful answer for the Operator. Remove duplication, resolve contradictions where possible, mention material uncertainty, and make clear which items are recommendations rather than completed actions.',
     `Operator request:\n${clip(latest, 3500)}`,
     `Specialist findings:\n${successfulFindings}`,
