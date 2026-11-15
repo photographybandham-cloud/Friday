@@ -5,6 +5,10 @@ May is a React + TypeScript + Vite workspace with a Node.js API for OpenAI or Ge
 ## Included
 - Dashboard modules for Personal Finance, Career & Work, Photography Growth, Daily Planning, and Research
 - Chat UI connected to the backend API
+- Time-aware Operator greeting with browser voice playback and replay fallback
+- Specialist agent registry and sequential agent-to-agent handoffs coordinated by May
+- Agent command-centre cards showing real final execution statuses
+- Agent architecture and privacy boundaries documented in `docs/agent-architecture.md`
 - Local task list (in-memory only)
 - Provider selection through environment variables
 
