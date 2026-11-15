@@ -56,7 +56,7 @@ function createGreeting(user: User) {
   return `${salutation}, Operator ${getOperatorName(user)}. May is online and ready to assist you. What would you like to work on?`
 }
 
-type SpeechRecognitionResultLike = { transcript: string }
+type SpeechRecognitionResultLike = { transcript: string; isFinal?: boolean }
 type SpeechRecognitionEventLike = { results: ArrayLike<ArrayLike<SpeechRecognitionResultLike>> }
 type SpeechRecognitionErrorLike = { error: string }
 type SpeechRecognitionLike = {
@@ -227,6 +227,10 @@ export default function App() {
   const [greetingNeedsTap, setGreetingNeedsTap] = useState(false)
   const [agentActivity, setAgentActivity] = useState<AgentActivity[]>([])
   const [isListening, setIsListening] = useState(false)
+  const [wakeWordEnabled, setWakeWordEnabled] = useState(false)
+  const [wakeCommandPending, setWakeCommandPending] = useState(false)
+  const wakeWordEnabledRef = useRef(false)
+  const wakeWordPausedRef = useRef(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechSupported, setSpeechSupported] = useState(false)
   const [voiceError, setVoiceError] = useState('')
@@ -340,10 +344,20 @@ export default function App() {
     utterance.rate = 0.96
     utterance.pitch = 1.08
     utterance.onstart = () => { setIsSpeaking(true); setGreetingNeedsTap(false) }
-    utterance.onend = () => setIsSpeaking(false)
+    utterance.onend = () => {
+      setIsSpeaking(false)
+      if (wakeWordEnabledRef.current) {
+        wakeWordPausedRef.current = false
+        window.setTimeout(() => startWakeWordListening(), 450)
+      }
+    }
     utterance.onerror = () => {
       setIsSpeaking(false)
       setVoiceError('May could not play the spoken response. You can still read it in the chat.')
+      if (wakeWordEnabledRef.current) {
+        wakeWordPausedRef.current = false
+        window.setTimeout(() => startWakeWordListening(), 450)
+      }
     }
     window.speechSynthesis.speak(utterance)
   }
@@ -407,6 +421,115 @@ export default function App() {
     }
   }
 
+  function startWakeWordListening() {
+    const browserWindow = window as Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor
+      webkitSpeechRecognition?: SpeechRecognitionConstructor
+    }
+    const Recognition = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition
+
+    if (!wakeWordEnabledRef.current || wakeWordPausedRef.current || recognitionRef.current) return
+    if (!Recognition) {
+      setVoiceError('Wake-word listening is not supported here. Please use a recent version of Chrome or Edge.')
+      setWakeWordEnabled(false)
+      wakeWordEnabledRef.current = false
+      return
+    }
+
+    const recognition = new Recognition()
+    recognition.lang = voiceLanguage
+    recognition.continuous = true
+    recognition.interimResults = false
+    recognition.maxAlternatives = 1
+    recognition.onstart = () => {
+      setIsListening(true)
+      setVoiceError('')
+    }
+    recognition.onresult = (event) => {
+      const finalText = Array.from(event.results)
+        .filter((result) => result[0]?.isFinal !== false)
+        .map((result) => result[0]?.transcript || '')
+        .join(' ')
+        .trim()
+      if (!finalText) return
+
+      const wakeMatch = /\\bhey\\s+may\\b/i.test(finalText)
+      if (!wakeCommandPending && !wakeMatch) return
+
+      const command = wakeCommandPending
+        ? finalText
+        : finalText.replace(/.*?\\bhey\\s+may\\b[,!:.\\s-]*/i, '').trim()
+
+      if (!command) {
+        setWakeCommandPending(true)
+        setVoiceError('I’m listening. What would you like me to do?')
+        return
+      }
+
+      setWakeCommandPending(false)
+      wakeWordPausedRef.current = true
+      recognition.stop()
+      setIsListening(false)
+      setInput(command)
+      void submitMessage(command, true)
+    }
+    recognition.onerror = (event) => {
+      if (event.error === 'no-speech') return
+      const messages: Record<string, string> = {
+        'not-allowed': 'Microphone permission was denied. Allow microphone access in your browser settings.',
+        'service-not-allowed': 'The browser speech recognition service is unavailable.',
+        'audio-capture': 'No microphone was found. Check your microphone connection.',
+        network: 'The browser speech recognition service reported a network error.',
+      }
+      setVoiceError(messages[event.error] || `Wake-word listening failed: ${event.error}`)
+      setWakeWordEnabled(false)
+      wakeWordEnabledRef.current = false
+      setIsListening(false)
+    }
+    recognition.onend = () => {
+      setIsListening(false)
+      if (recognitionRef.current === recognition) recognitionRef.current = null
+      if (wakeWordEnabledRef.current && !wakeWordPausedRef.current) {
+        window.setTimeout(() => startWakeWordListening(), 500)
+      }
+    }
+
+    recognitionRef.current = recognition
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+      setVoiceError('May could not start wake-word listening. Check microphone permission and try again.')
+      setWakeWordEnabled(false)
+      wakeWordEnabledRef.current = false
+    }
+  }
+
+  function enableWakeWord() {
+    if (!speechSupported) {
+      setVoiceError('Wake-word listening is not supported in this browser. Try a recent version of Chrome or Edge.')
+      return
+    }
+    stopSpeaking()
+    setVoiceError('Wake-word mode is active. Say “Hey May” followed by your request.')
+    wakeWordPausedRef.current = false
+    wakeWordEnabledRef.current = true
+    setWakeWordEnabled(true)
+    startWakeWordListening()
+  }
+
+  function disableWakeWord() {
+    wakeWordEnabledRef.current = false
+    wakeWordPausedRef.current = false
+    setWakeCommandPending(false)
+    setWakeWordEnabled(false)
+    recognitionRef.current?.stop()
+    recognitionRef.current = null
+    setIsListening(false)
+    setVoiceError('Wake-word listening is paused.')
+  }
+
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (authSending) return
@@ -441,6 +564,7 @@ export default function App() {
   }
 
   async function handleLogout() {
+    disableWakeWord()
     stopListening()
     stopSpeaking()
     try {
@@ -657,8 +781,9 @@ export default function App() {
 
           <article className="hud-panel chat-panel" id="chat">
             <div className="panel-heading"><div><span className="section-code">DIRECT LINK / 04</span><h2>Communicate with May</h2></div><button className="new-chat" type="button" onClick={clearConversation} disabled={sending}><RotateCcw size={14} /> RESET</button></div>
-            <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {isListening ? 'LISTENING' : isSpeaking ? 'MAY IS SPEAKING' : sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
+            <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {wakeWordEnabled ? (wakeCommandPending ? 'WAKE PHRASE HEARD — AWAITING COMMAND' : isListening ? 'HEY MAY LISTENING' : 'HEY MAY PAUSED') : isListening ? 'LISTENING' : isSpeaking ? 'MAY IS SPEAKING' : sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
             <div className="voice-language-row">
+              <button type="button" className={wakeWordEnabled ? 'voice-control listening' : 'voice-control'} onClick={wakeWordEnabled ? disableWakeWord : enableWakeWord} aria-pressed={wakeWordEnabled} title={wakeWordEnabled ? 'Pause Hey May wake-word listening' : 'Enable Hey May wake-word listening'}>{wakeWordEnabled ? <MicOff size={14} /> : <Mic size={14} />} {wakeWordEnabled ? 'HEY MAY ON' : 'ENABLE HEY MAY'}</button>
               <label htmlFor="voice-language">VOICE LANGUAGE</label>
               <select id="voice-language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)}>
                 <option value="en-IN">English (India)</option>
@@ -701,7 +826,7 @@ export default function App() {
               <button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send size={17} /></button>
             </form>
             {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
-            <p className="voice-privacy-note">Microphone is push-to-talk only. May never starts background listening without your action. {speechSupported ? "VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
+            <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY MAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY MAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY MAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
         </section>
