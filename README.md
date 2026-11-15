@@ -13,8 +13,8 @@ FRIDAY is a React + TypeScript + Vite workspace with a Node.js API for OpenAI or
 - Provider selection through environment variables
 
 ## Current limitations
-- No user authentication or persistent chat/task database
-- Chat history exists only in the current browser session
+- Account authentication and secure session handling are implemented; chat and task history remain in the current browser session
+- Operator nickname is stored on the account profile
 - No remote laptop access, email sending, online purchasing, or local-app control
 - Do not enter passwords, bank credentials, API keys, or other sensitive information in chat
 
@@ -25,10 +25,11 @@ Requires Node.js 20+ and npm.
 1. Clone the repository and open its root folder in a terminal.
 2. Run `npm install`.
 3. Copy `server/.env.example` to a file named `.env` in the repository root.
-4. Set `AI_PROVIDER=gemini` or `AI_PROVIDER=openai`, then add the matching API key and model.
-5. Start the API in one terminal: `npm run dev:server` (default port 8787).
-6. Start the frontend in another terminal: `npm run dev`.
-7. Open the Vite URL printed in the frontend terminal.
+4. Set `DATABASE_URL` for your PostgreSQL database and `AI_PROVIDER=gemini` or `AI_PROVIDER=openai`, then add the matching API key and model.
+5. Apply the additive profile-schema update with `npx prisma db push` (adds an optional `nickname` column; it does not change password hashes).
+6. Start the API in one terminal: `npm run dev:server` (default port 8787).
+7. Start the frontend in another terminal: `npm run dev`.
+8. Open the Vite URL printed in the frontend terminal.
 
 Never put provider API keys in browser-side files or commit the root `.env` file. The backend reads environment variables from the process working directory.
 
@@ -47,4 +48,4 @@ If Vite starts on a port other than `5173`, add that exact origin to `ALLOWED_OR
 The provider unit tests mock network requests; they do not validate a live provider key, external network connectivity, or Gemini service availability.
 
 ## Security before public deployment
-This prototype has no user authentication, authorization, or persistent session isolation. Do not expose the API publicly until authentication, abuse controls, secret management, HTTPS, and deployment-specific CORS/rate-limit settings are implemented and reviewed.
+Authentication and session isolation are implemented, but public deployment still requires a security review of authorization, abuse controls, secret management, HTTPS, database access, and deployment-specific CORS/rate-limit settings.
