@@ -196,6 +196,7 @@ export default function App() {
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechSupported, setSpeechSupported] = useState(false)
   const [voiceError, setVoiceError] = useState('')
+  const [voiceLanguage, setVoiceLanguage] = useState('en-IN')
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const [provider, setProvider] = useState('unknown')
@@ -272,7 +273,7 @@ export default function App() {
 
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = navigator.language || 'en-IN'
+    utterance.lang = voiceLanguage
     utterance.rate = 1
     utterance.pitch = 1
     utterance.onstart = () => setIsSpeaking(true)
@@ -299,7 +300,7 @@ export default function App() {
     stopSpeaking()
     setVoiceError('')
     const recognition = new Recognition()
-    recognition.lang = navigator.language || 'en-IN'
+    recognition.lang = voiceLanguage
     recognition.interimResults = false
     recognition.maxAlternatives = 1
     recognition.onstart = () => setIsListening(true)
@@ -569,6 +570,13 @@ export default function App() {
           <article className="hud-panel chat-panel" id="chat">
             <div className="panel-heading"><div><span className="section-code">DIRECT LINK / 04</span><h2>Communicate with May</h2></div><button className="new-chat" type="button" onClick={clearConversation} disabled={sending}><RotateCcw size={14} /> RESET</button></div>
             <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {isListening ? 'LISTENING' : isSpeaking ? 'MAY IS SPEAKING' : sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
+            <div className="voice-language-row">
+              <label htmlFor="voice-language">VOICE LANGUAGE</label>
+              <select id="voice-language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)}>
+                <option value="en-IN">English (India)</option>
+                <option value="te-IN">తెలుగు</option>
+              </select>
+            </div>
             <div className="hud-chat" aria-live="polite">
               {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
               {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
