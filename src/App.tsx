@@ -344,7 +344,7 @@ export default function App() {
     setVoiceError('')
     try {
       // Telugu-script replies use the Telugu female model; all other replies use English.
-      const language = /[\\u0C00-\\u0C7F]/.test(text) ? 'te' : 'en'
+      const language = /[\u0C00-\u0C7F]/.test(text) ? 'te' : 'en'
       const response = await fetch('/api/tts', {
         method: 'POST',
         credentials: 'include',
