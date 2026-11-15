@@ -171,6 +171,7 @@ export default function App() {
   const [draft, setDraft] = useState('')
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
+  const [chatNotice, setChatNotice] = useState('')
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const [provider, setProvider] = useState('unknown')
   const [sending, setSending] = useState(false)
@@ -235,6 +236,7 @@ export default function App() {
       setEmail('')
       setAuthError('')
       setChat([welcomeMessage])
+      setChatNotice('')
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Unable to connect to May. Please try again.')
     } finally {
@@ -248,6 +250,7 @@ export default function App() {
       if (!response.ok) throw new Error('Unable to log out. Please try again.')
       setUser(null)
       setChat([welcomeMessage])
+      setChatNotice('')
       setInput('')
       setPassword('')
       setAuthMode('login')
@@ -264,6 +267,7 @@ export default function App() {
 
     const nextMessages: Message[] = [...chat, { role: 'user', content }]
     setChat(nextMessages)
+    setChatNotice('')
     setInput('')
     setSending(true)
 
@@ -289,9 +293,10 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || 'May could not respond. Please try again.')
 
       setChat((current) => [...current, { role: 'assistant', content: data.reply }])
+      setChatNotice('')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not reach May backend.'
-      setChat((current) => [...current, { role: 'assistant', content: `Connection notice: ${message}` }])
+      setChatNotice(`Connection notice: ${message}`)
     } finally {
       setSending(false)
     }
@@ -299,7 +304,8 @@ export default function App() {
 
   function clearConversation() {
     if (sending) return
-    setChat([{ role: 'assistant', content: 'Conversation cleared. I’m ready for a fresh start. What would you like to work on?' }])
+    setChat([])
+    setChatNotice('Conversation cleared. I’m ready for a fresh start. What would you like to work on?')
   }
 
   const statusText = apiStatus === 'checking'
@@ -427,6 +433,7 @@ export default function App() {
             <div className="chat-state"><span className="status-dot" /> ENCRYPTED CHANNEL <span>·</span> {sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
             <div className="hud-chat" aria-live="polite">
               {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
+              {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
               {sending && <div className="chat-message assistant"><span className="message-tag">MAY / AI</span><p className="thinking-dots"><i /><i /><i /></p></div>}
             </div>
             <form className="command-input" onSubmit={sendMessage}>
