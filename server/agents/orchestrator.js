@@ -35,6 +35,7 @@ export async function coordinateAgents(messages) {
     status: 'queued',
   }))
   const findings = []
+  const conversationContext = messages.slice(-10, -1).map((message) => `${message.role.toUpperCase()}: ${clip(message.content, 1200)}`).join('\n')
 
   for (let index = 0; index < selected.length; index += 1) {
     const agent = selected[index]
@@ -63,7 +64,6 @@ export async function coordinateAgents(messages) {
 
   const successfulFindings = findings.map((item) => `### ${item.name}\n${item.finding}`).join('\n\n')
   if (!successfulFindings) {
-    const failed = activity.filter((item) => item.status === 'failed').length
     return {
       reply: `I assembled ${selected.length} specialist agent(s), but none could complete the task because the AI provider is unavailable. Please check the provider connection and try again.`,
       agents: activity,
