@@ -625,8 +625,14 @@ export default function App() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Unable to save nickname.')
       setUser(data.user)
-      setProfileMessage(data.user.nickname ? 'Nickname saved.' : 'Nickname cleared. FRIDAY will use Operator.')
+      const preferredName = getOperatorName(data.user)
+      const acknowledgement = data.user.nickname
+        ? `Profile updated. I'll call you ${preferredName} from now on.`
+        : 'Your nickname has been cleared. I’ll call you Operator.'
+      setProfileMessage(data.user.nickname ? 'Nickname saved.' : 'Nickname cleared.')
       setGreetingText(createGreeting(data.user))
+      setChat((current) => [...current, { role: 'assistant', content: acknowledgement }])
+      void speakReply(acknowledgement)
     } catch (error) {
       setProfileMessage(error instanceof Error ? error.message : 'Unable to save nickname.')
     } finally {
