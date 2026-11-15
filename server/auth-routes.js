@@ -55,6 +55,7 @@ function safeUser(user) {
   return {
     id: user.id,
     email: user.email,
+    nickname: user.nickname ?? null,
     createdAt: user.createdAt,
   }
 }
@@ -145,6 +146,31 @@ router.post('/login', async (request, response) => {
     return response.status(500).json({
       error: 'Unable to sign in. Please try again.',
     })
+  }
+})
+
+const profileSchema = z.object({
+  nickname: z.preprocess(
+    (value) => typeof value === 'string' && !value.trim() ? null : value,
+    z.string().trim().min(1).max(40).nullable(),
+  ),
+}).strict()
+
+router.patch('/profile', requireAuth, async (request, response) => {
+  const parsed = profileSchema.safeParse(request.body)
+  if (!parsed.success) {
+    return response.status(400).json({ error: 'Nickname must be between 1 and 40 characters, or blank to clear it.' })
+  }
+
+  try {
+    const user = await prisma.user.update({
+      where: { id: request.user.id },
+      data: { nickname: parsed.data.nickname },
+    })
+    return response.json({ user: safeUser(user) })
+  } catch (error) {
+    console.error('[FRIDAY profile update error]', { code: error?.code || 'unknown' })
+    return response.status(500).json({ error: 'Unable to update your Operator profile. Please try again.' })
   }
 })
 
