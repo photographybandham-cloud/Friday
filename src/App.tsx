@@ -566,7 +566,7 @@ export default function App() {
 
             <div className="core-display">
               <div className="core-top-label"><span>FIG. 01</span> HOLOGRAPHIC INTERFACE <span>360° SCAN</span></div>
-              <HologramCore />
+              <HologramCore state={isListening ? 'listening' : sending ? 'thinking' : isSpeaking ? 'speaking' : 'idle'} />
               <div className="core-bottom-label"><span className="status-dot" /> MAY CORE <b>{sending ? 'THINKING' : 'READY'}</b></div>
             </div>
 
