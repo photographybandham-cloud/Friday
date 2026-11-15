@@ -21,7 +21,7 @@ app.use(cors({
       return callback(null, true)
     }
 
-    return callback(new Error('Origin is not allowed by May API.'))
+    return callback(new Error('Origin is not allowed by FRIDAY API.'))
   },
   credentials: true,
 }))
@@ -92,7 +92,7 @@ app.post('/api/chat', requireAuth, async (request, response) => {
     })
   } catch (error) {
     // Never log API keys, headers, or chat content.
-    console.error('[May provider error]', {
+    console.error('[FRIDAY provider error]', {
       provider: error?.provider || config.provider,
       model: error?.model || (config.provider === 'gemini' ? config.geminiModel : config.openAiModel),
       status: error?.status || 'unknown',
@@ -130,7 +130,7 @@ app.use((error, _request, response, _next) => {
     })
   }
 
-  if (error?.message === 'Origin is not allowed by May API.') {
+  if (error?.message === 'Origin is not allowed by FRIDAY API.') {
     return response.status(403).json({
       error: error.message,
     })
@@ -142,7 +142,7 @@ app.use((error, _request, response, _next) => {
 })
 
 app.listen(config.port, () => {
-  console.log(`May API listening on http://localhost:${config.port}`)
+  console.log(`FRIDAY API listening on http://localhost:${config.port}`)
 
   console.log(
     `Provider: ${config.provider}; API key configured: ${
