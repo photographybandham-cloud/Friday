@@ -625,6 +625,10 @@ export default function App() {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not reach May backend.'
       setChatNotice(`Connection notice: ${message}`)
+      if (wakeWordEnabledRef.current) {
+        wakeWordPausedRef.current = false
+        window.setTimeout(() => startWakeWordListening(), 450)
+      }
     } finally {
       setSending(false)
     }
