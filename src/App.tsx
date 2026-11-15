@@ -197,6 +197,8 @@ export default function App() {
   const [speechSupported, setSpeechSupported] = useState(false)
   const [voiceError, setVoiceError] = useState('')
   const [voiceLanguage, setVoiceLanguage] = useState('en-IN')
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [selectedVoiceName, setSelectedVoiceName] = useState('')
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const [provider, setProvider] = useState('unknown')
@@ -249,7 +251,29 @@ export default function App() {
     }
     setSpeechSupported(Boolean(browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition))
 
+    const loadVoices = () => {
+      const voices = window.speechSynthesis?.getVoices() || []
+      setAvailableVoices(voices)
+      setSelectedVoiceName((current) => {
+        if (current && voices.some((voice) => voice.name === current)) return current
+        const femaleVoice = voices.find((voice) =>
+          /female|samantha|zira|jenny|aria|heera|neerja|aditi|raveena|priya|susan|karen|moira|tessa|veena|lekha/i.test(voice.name)
+          && (voice.lang.toLowerCase().startsWith(voiceLanguage.toLowerCase().slice(0, 2)) || /en-in/i.test(voice.lang))
+        )
+        const languageVoice = voices.find((voice) => voice.lang.toLowerCase() === voiceLanguage.toLowerCase())
+        const englishFemaleFallback = voices.find((voice) =>
+          /female|samantha|zira|jenny|aria|heera|neerja|aditi|raveena|priya|susan|karen|moira|tessa|veena|lekha/i.test(voice.name)
+          && voice.lang.toLowerCase().startsWith('en')
+        )
+        return (femaleVoice || languageVoice || englishFemaleFallback || voices[0])?.name || ''
+      })
+    }
+
+    loadVoices()
+    if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadVoices
+
     return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = null
       recognitionRef.current?.abort()
       window.speechSynthesis?.cancel()
     }
@@ -274,8 +298,13 @@ export default function App() {
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = voiceLanguage
-    utterance.rate = 1
-    utterance.pitch = 1
+    const selectedVoice = availableVoices.find((voice) => voice.name === selectedVoiceName)
+    if (selectedVoice) {
+      utterance.voice = selectedVoice
+      utterance.lang = selectedVoice.lang
+    }
+    utterance.rate = 0.96
+    utterance.pitch = 1.08
     utterance.onstart = () => setIsSpeaking(true)
     utterance.onend = () => setIsSpeaking(false)
     utterance.onerror = () => {
@@ -576,7 +605,13 @@ export default function App() {
                 <option value="en-IN">English (India)</option>
                 <option value="te-IN">తెలుగు</option>
               </select>
+              <label htmlFor="may-voice">MAY'S VOICE</label>
+              <select id="may-voice" value={selectedVoiceName} onChange={(event) => setSelectedVoiceName(event.target.value)} disabled={availableVoices.length === 0}>
+                {availableVoices.length === 0 && <option value="">Browser default</option>}
+                {availableVoices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} ({voice.lang})</option>)}
+              </select>
             </div>
+            <p className="voice-privacy-note">{availableVoices.some((voice) => voice.name === selectedVoiceName) ? `Selected voice: ${selectedVoiceName}. Voice gender labels are not standardised, so listen to the sample to confirm.` : 'Using your browser default voice until its voice list is ready.'}</p>
             <div className="hud-chat" aria-live="polite">
               {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
               {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
