@@ -95,8 +95,23 @@ async function callGemini(messages) {
 
     const data = await response.json().catch(() => ({}))
     if (response.ok) {
-      return data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('').trim()
-        || 'I could not create a response. Please try again.'
+      const candidate = data?.candidates?.[0]
+      const reply = candidate?.content?.parts?.map((part) => part.text || '').join('').trim() || ''
+      const usage = data?.usageMetadata || {}
+
+      // Log completion metadata only. Never log prompts, generated text, or credentials.
+      console.info('[May Gemini completion]', {
+        model: config.geminiModel,
+        durationMs: Date.now() - requestStartedAt,
+        finishReason: candidate?.finishReason || 'unknown',
+        candidateCount: data?.candidates?.length || 0,
+        replyLength: reply.length,
+        promptTokenCount: usage.promptTokenCount ?? null,
+        candidatesTokenCount: usage.candidatesTokenCount ?? null,
+        totalTokenCount: usage.totalTokenCount ?? null,
+      })
+
+      return reply || 'I could not create a response. Please try again.'
     }
 
     const error = new Error(data?.error?.message || 'Gemini request failed.')
