@@ -41,7 +41,7 @@ type AgentActivity = { id: string; name: string; specialty: string; status: 'que
 
 function getOperatorName(user: User) {
   const rawName = user.email.split('@')[0].replace(/[._-]+/g, ' ').trim()
-  return rawName.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) || 'Operator'
+  return rawName.replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Operator'
 }
 
 function createGreeting(user: User) {
