@@ -41,6 +41,7 @@ async function callOpenAI(messages) {
 }
 
 async function callGemini(messages) {
+  const requestStartedAt = Date.now()
   const contents = messages.map((message) => ({
     role: message.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: message.content }],
@@ -69,12 +70,22 @@ async function callGemini(messages) {
       if (timedOut) {
         const error = new Error('Gemini did not respond within 90 seconds. Please try again shortly.')
         error.status = 504
+        error.provider = 'gemini'
+        error.model = config.geminiModel
+        error.durationMs = Date.now() - requestStartedAt
+        error.causeName = cause?.name || 'unknown'
+        error.causeCode = cause?.cause?.code || cause?.code || null
         throw error
       }
 
       if (!isRetryableNetworkError(cause) || attempt === MAX_GEMINI_RETRIES) {
         const error = new Error('Could not connect to the Gemini API.')
         error.status = 502
+        error.provider = 'gemini'
+        error.model = config.geminiModel
+        error.durationMs = Date.now() - requestStartedAt
+        error.causeName = cause?.name || 'unknown'
+        error.causeCode = cause?.cause?.code || cause?.code || null
         throw error
       }
 
@@ -90,6 +101,9 @@ async function callGemini(messages) {
 
     const error = new Error(data?.error?.message || 'Gemini request failed.')
     error.status = response.status
+    error.provider = 'gemini'
+    error.model = config.geminiModel
+    error.durationMs = Date.now() - requestStartedAt
 
     if (!RETRYABLE_GEMINI_STATUSES.has(response.status) || attempt === MAX_GEMINI_RETRIES) {
       throw error
