@@ -61,6 +61,7 @@ type SpeechRecognitionEventLike = { results: ArrayLike<ArrayLike<SpeechRecogniti
 type SpeechRecognitionErrorLike = { error: string }
 type SpeechRecognitionLike = {
   lang: string
+  continuous: boolean
   interimResults: boolean
   maxAlternatives: number
   onstart: (() => void) | null
@@ -453,12 +454,12 @@ export default function App() {
         .trim()
       if (!finalText) return
 
-      const wakeMatch = /\\bhey\\s+may\\b/i.test(finalText)
+      const wakeMatch = /\bhey\s+may\b/i.test(finalText)
       if (!wakeCommandPending && !wakeMatch) return
 
       const command = wakeCommandPending
         ? finalText
-        : finalText.replace(/.*?\\bhey\\s+may\\b[,!:.\\s-]*/i, '').trim()
+        : finalText.replace(/.*?\bhey\s+may\b[,!:.\s-]*/i, '').trim()
 
       if (!command) {
         setWakeCommandPending(true)
