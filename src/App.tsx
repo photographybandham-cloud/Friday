@@ -232,6 +232,7 @@ export default function App() {
   const [wakeCommandPending, setWakeCommandPending] = useState(false)
   const wakeWordEnabledRef = useRef(false)
   const wakeWordPausedRef = useRef(false)
+  const wakeCommandPendingRef = useRef(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechSupported, setSpeechSupported] = useState(false)
   const [voiceError, setVoiceError] = useState('')
@@ -455,18 +456,20 @@ export default function App() {
       if (!finalText) return
 
       const wakeMatch = /\bhey\s+may\b/i.test(finalText)
-      if (!wakeCommandPending && !wakeMatch) return
+      if (!wakeCommandPendingRef.current && !wakeMatch) return
 
-      const command = wakeCommandPending
+      const command = wakeCommandPendingRef.current
         ? finalText
         : finalText.replace(/.*?\bhey\s+may\b[,!:.\s-]*/i, '').trim()
 
       if (!command) {
+        wakeCommandPendingRef.current = true
         setWakeCommandPending(true)
         setVoiceError('I’m listening. What would you like me to do?')
         return
       }
 
+      wakeCommandPendingRef.current = false
       setWakeCommandPending(false)
       wakeWordPausedRef.current = true
       recognition.stop()
@@ -523,6 +526,7 @@ export default function App() {
   function disableWakeWord() {
     wakeWordEnabledRef.current = false
     wakeWordPausedRef.current = false
+    wakeCommandPendingRef.current = false
     setWakeCommandPending(false)
     setWakeWordEnabled(false)
     recognitionRef.current?.stop()
