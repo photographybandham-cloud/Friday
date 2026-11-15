@@ -39,6 +39,7 @@ try {
     usage: data?.usageMetadata ? {
       promptTokenCount: data.usageMetadata.promptTokenCount ?? null,
       candidatesTokenCount: data.usageMetadata.candidatesTokenCount ?? null,
+      thoughtsTokenCount: data.usageMetadata.thoughtsTokenCount ?? null,
       totalTokenCount: data.usageMetadata.totalTokenCount ?? null,
     } : null,
     providerError: data?.error?.message || null,
