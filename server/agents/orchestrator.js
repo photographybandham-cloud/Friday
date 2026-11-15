@@ -63,6 +63,10 @@ export async function coordinateAgents(messages) {
     }
   }
 
+  if (findings.length === 1) {
+    return { reply: findings[0].finding, agents: activity, delegated: true }
+  }
+
   const successfulFindings = findings.map((item) => `### ${item.name}\n${item.finding}`).join('\n\n')
   if (!successfulFindings) {
     return {
