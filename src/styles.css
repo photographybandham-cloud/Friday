@@ -489,3 +489,23 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .energy-avatar *, .energy-avatar::before, .energy-avatar::after { animation: none !important; }
 }
+
+/* MAY MULTI-AGENT COMMAND CENTRE */
+.agent-command-centre { margin-top: 34px; }
+.agent-array { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 18px; }
+.agent-card { min-width: 0; padding: 17px; border: 1px solid rgba(78, 190, 222, .2); background: linear-gradient(145deg, rgba(8, 29, 43, .88), rgba(4, 15, 27, .78)); }
+.agent-card-top { display: flex; justify-content: space-between; gap: 10px; color: #578399; font: 8px var(--mono); letter-spacing: .7px; }
+.agent-status { display: inline-flex; align-items: center; gap: 6px; color: #82d8c2; }
+.agent-status i { width: 5px; height: 5px; border-radius: 50%; background: #64d8b6; box-shadow: 0 0 8px rgba(100, 216, 182, .7); }
+.agent-failed .agent-status { color: #ffad9c; }
+.agent-failed .agent-status i { background: #ff8d78; box-shadow: 0 0 8px rgba(255, 141, 120, .6); }
+.agent-card h3 { margin: 17px 0 6px; color: #d8f4ff; font: 600 14px Inter, sans-serif; }
+.agent-card p { min-height: 34px; margin: 0; color: #7299aa; font: 10px/1.6 Inter, sans-serif; }
+.agent-card small { display: block; margin-top: 10px; color: #ffad9c; font: 9px/1.5 var(--mono); }
+.agent-completed { border-color: rgba(100, 216, 182, .28); }
+.agent-ready { border-color: rgba(91, 191, 255, .35); }
+.agent-working .agent-status i, .agent-queued .agent-status i { animation: voicePulse 1s ease-in-out infinite; }
+.greeting-replay { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 11px; color: var(--cyan); border: 1px solid rgba(76, 190, 222, .3); background: rgba(14, 49, 66, .45); font: 8px var(--mono); letter-spacing: .6px; cursor: pointer; }
+.greeting-replay:hover { border-color: var(--cyan); box-shadow: 0 0 14px rgba(85, 228, 255, .12); }
+@media (max-width: 700px) { .agent-array { grid-template-columns: 1fr 1fr; gap: 8px; } .agent-card { padding: 12px; } .agent-card h3 { font-size: 12px; } .agent-card p { font-size: 9px; } }
+@media (max-width: 390px) { .agent-array { grid-template-columns: 1fr; } }
