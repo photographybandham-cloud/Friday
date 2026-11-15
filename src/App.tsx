@@ -461,12 +461,12 @@ export default function App() {
         .trim()
       if (!finalText) return
 
-      const wakeMatch = /\bhey\s+may\b/i.test(finalText)
+      const wakeMatch = /\bhey\s+friday\b/i.test(finalText)
       if (!wakeCommandPendingRef.current && !wakeMatch) return
 
       const command = wakeCommandPendingRef.current
         ? finalText
-        : finalText.replace(/.*?\bhey\s+may\b[,!:.\s-]*/i, '').trim()
+        : finalText.replace(/.*?\bhey\s+friday\b[,!:.\s-]*/i, '').trim()
 
       if (!command) {
         wakeCommandPendingRef.current = true
