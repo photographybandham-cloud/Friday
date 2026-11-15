@@ -662,7 +662,7 @@ export default function App() {
     }
   }
 
-  async function submitMessage(rawContent: string, speakResponse = false) {
+  async function submitMessage(rawContent: string, speakResponse = true) {
     const content = rawContent.trim()
     if (!content || sending || !user) return
 
