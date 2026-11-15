@@ -8,7 +8,7 @@ export const config = {
   openAiApiKey: process.env.OPENAI_API_KEY || '',
   openAiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
   allowedOrigins,
   sessionCookieName: 'may_session',
   sessionDurationMs: 7 * 24 * 60 * 60 * 1000,
