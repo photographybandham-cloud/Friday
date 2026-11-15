@@ -92,7 +92,7 @@ router.post('/register', async (request, response) => {
       })
     }
 
-    console.error('[May registration error]', {
+    console.error('[FRIDAY registration error]', {
       code: error?.code || 'unknown',
     })
 
@@ -139,7 +139,7 @@ router.post('/login', async (request, response) => {
       user: safeUser(user),
     })
   } catch (error) {
-    console.error('[May login error]', {
+    console.error('[FRIDAY login error]', {
       code: error?.code || 'unknown',
     })
 
