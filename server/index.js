@@ -91,8 +91,12 @@ app.post('/api/chat', requireAuth, async (request, response) => {
   } catch (error) {
     // Never log API keys, headers, or chat content.
     console.error('[May provider error]', {
-      provider: config.provider,
+      provider: error?.provider || config.provider,
+      model: error?.model || (config.provider === 'gemini' ? config.geminiModel : config.openAiModel),
       status: error?.status || 'unknown',
+      durationMs: error?.durationMs ?? null,
+      causeName: error?.causeName || null,
+      causeCode: error?.causeCode || null,
       message: error?.message || 'Unknown provider error',
     })
 
