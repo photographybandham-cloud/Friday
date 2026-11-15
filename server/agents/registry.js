@@ -51,14 +51,15 @@ export const agentRegistry = [
 ]
 
 export function selectAgents(task, forceAssembly = false) {
-  const normalized = String(task || '').toLowerCase()
-  if (forceAssembly && !normalized.replace(/\b(assemble|activate|all agents|team|agents|may)\b/g, '').trim()) {
+  if (forceAssembly) {
     return agentRegistry
   }
+
+  const normalized = String(task || '').toLowerCase()
 
   const matches = agentRegistry.filter((agent) =>
     agent.keywords.some((keyword) => normalized.includes(keyword)),
   )
-  if (forceAssembly) return matches.length ? matches : agentRegistry
+
   return matches.slice(0, 3)
 }
