@@ -45,7 +45,8 @@ test('Gemini success returns generated text and sends credentials in a header', 
   assert.equal(body.contents[0].role, 'user')
   assert.equal(body.contents[0].parts[0].text, 'Hello')
   assert.ok(body.systemInstruction.parts[0].text.includes('You are May'))
-  assert.equal(body.generationConfig.maxOutputTokens, 1024)
+  assert.equal(body.generationConfig.maxOutputTokens, 2048)
+  assert.equal(body.generationConfig.thinkingConfig.thinkingLevel, 'minimal')
 })
 
 test('Gemini maps assistant messages to model role', async () => {
