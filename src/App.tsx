@@ -320,20 +320,21 @@ export default function App() {
     setSpeechSupported(Boolean(browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition))
 
     const loadVoices = () => {
-      const voices = window.speechSynthesis?.getVoices() || []
-      setAvailableVoices(voices)
+      const allVoices = window.speechSynthesis?.getVoices() || []
+      // Browser voice metadata has no standard gender field. Keep only known
+      // feminine-presenting voice names; never fall back to an arbitrary voice.
+      const femaleVoices = allVoices.filter((voice) =>
+        /female|samantha|zira|jenny|aria|heera|neerja|aditi|raveena|priya|susan|karen|moira|tessa|veena|lekha|eva|serena| victoria|hazel|sonia|natasha|ava|siri.*female/i.test(voice.name)
+      )
+      setAvailableVoices(femaleVoices)
       setSelectedVoiceName((current) => {
-        if (current && voices.some((voice) => voice.name === current)) return current
-        const femaleVoice = voices.find((voice) =>
-          /female|samantha|zira|jenny|aria|heera|neerja|aditi|raveena|priya|susan|karen|moira|tessa|veena|lekha/i.test(voice.name)
-          && (voice.lang.toLowerCase().startsWith(voiceLanguage.toLowerCase().slice(0, 2)) || /en-in/i.test(voice.lang))
+        if (current && femaleVoices.some((voice) => voice.name === current)) return current
+        const languageMatch = femaleVoices.find((voice) =>
+          voice.lang.toLowerCase() === voiceLanguage.toLowerCase()
+          || voice.lang.toLowerCase().startsWith(voiceLanguage.toLowerCase().slice(0, 2))
         )
-        const languageVoice = voices.find((voice) => voice.lang.toLowerCase() === voiceLanguage.toLowerCase())
-        const englishFemaleFallback = voices.find((voice) =>
-          /female|samantha|zira|jenny|aria|heera|neerja|aditi|raveena|priya|susan|karen|moira|tessa|veena|lekha/i.test(voice.name)
-          && voice.lang.toLowerCase().startsWith('en')
-        )
-        return (femaleVoice || languageVoice || englishFemaleFallback || voices[0])?.name || ''
+        const englishFemaleFallback = femaleVoices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
+        return (languageMatch || englishFemaleFallback || femaleVoices[0])?.name || ''
       })
     }
 
@@ -363,16 +364,19 @@ export default function App() {
       return
     }
 
+    const selectedVoice = availableVoices.find((voice) => voice.name === selectedVoiceName)
+    if (!selectedVoice) {
+      setVoiceError('No supported female voice is available in your browser. Install or enable a female voice in Windows speech settings, then refresh FRIDAY. FRIDAY will not switch to a male or unknown voice.')
+      return
+    }
+
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = voiceLanguage
-    const selectedVoice = availableVoices.find((voice) => voice.name === selectedVoiceName)
-    if (selectedVoice) {
-      utterance.voice = selectedVoice
-      utterance.lang = selectedVoice.lang
-    }
-    utterance.rate = 0.96
-    utterance.pitch = 1.08
+    utterance.voice = selectedVoice
+    utterance.lang = selectedVoice.lang
+    // A slightly slower pace and restrained pitch sound less synthetic on many system voices.
+    utterance.rate = 0.94
+    utterance.pitch = 1.02
     utterance.onstart = () => { setIsSpeaking(true); setGreetingNeedsTap(false) }
     utterance.onend = () => {
       setIsSpeaking(false)
@@ -873,7 +877,7 @@ export default function App() {
               </select>
               <label htmlFor="friday-voice">FRIDAY'S VOICE</label>
               <select id="friday-voice" value={selectedVoiceName} onChange={(event) => setSelectedVoiceName(event.target.value)} disabled={availableVoices.length === 0}>
-                {availableVoices.length === 0 && <option value="">Browser default</option>}
+                {availableVoices.length === 0 && <option value="">No female voice available</option>}
                 {availableVoices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} ({voice.lang})</option>)}
               </select>
               <button type="button" className="voice-control" onClick={() => speakReply("Hello, I'm FRIDAY. I'm here and ready to help you.")} disabled={availableVoices.length === 0} aria-label="Preview FRIDAY's selected voice" title="Preview selected voice"><Volume2 size={14} /></button>
