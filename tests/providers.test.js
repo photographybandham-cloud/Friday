@@ -146,7 +146,11 @@ test('Gemini client timeout returns 504 without starting another long retry', as
 
   await assert.rejects(
     generateReply([{ role: 'user', content: 'Hello' }]),
-    (error) => error.status === 504 && error.message.includes('90 seconds'),
+    (error) => error.status === 504
+      && error.message.includes('90 seconds')
+      && error.provider === 'gemini'
+      && error.model === originalConfig.geminiModel
+      && error.causeName === 'TimeoutError',
   )
   assert.equal(calls, 1)
 })
