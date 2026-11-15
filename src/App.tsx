@@ -351,8 +351,10 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: text.slice(0, 2500), language }),
       })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Local female voice is not configured yet.')
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        throw new Error(data.error || 'Local female voice is not configured yet.')
+      }
 
       const audioBlob = await response.blob()
       const audioUrl = URL.createObjectURL(audioBlob)
