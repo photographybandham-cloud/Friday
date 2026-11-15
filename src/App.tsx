@@ -37,6 +37,24 @@ const modules = [
 type Message = { role: 'user' | 'assistant'; content: string }
 type User = { id: string; email: string; createdAt?: string }
 type ApiStatus = 'checking' | 'connected' | 'key-missing' | 'offline'
+type AgentActivity = { id: string; name: string; specialty: string; status: 'queued' | 'working' | 'completed' | 'failed' | 'ready'; error?: string }
+
+function getOperatorName(user: User) {
+  const rawName = user.email.split('@')[0].replace(/[._-]+/g, ' ').trim()
+  return rawName.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) || 'Operator'
+}
+
+function createGreeting(user: User) {
+  const hour = new Date().getHours()
+  const salutation = hour >= 5 && hour < 12
+    ? 'Good morning'
+    : hour >= 12 && hour < 17
+      ? 'Good afternoon'
+      : hour >= 17 && hour < 21
+        ? 'Good evening'
+        : 'Good night'
+  return `${salutation}, Operator ${getOperatorName(user)}. May is online and ready to assist you. What would you like to work on?`
+}
 
 type SpeechRecognitionResultLike = { transcript: string }
 type SpeechRecognitionEventLike = { results: ArrayLike<ArrayLike<SpeechRecognitionResultLike>> }
@@ -205,6 +223,9 @@ export default function App() {
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
   const [chatNotice, setChatNotice] = useState('')
+  const [greetingText, setGreetingText] = useState('')
+  const [greetingNeedsTap, setGreetingNeedsTap] = useState(false)
+  const [agentActivity, setAgentActivity] = useState<AgentActivity[]>([])
   const [isListening, setIsListening] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechSupported, setSpeechSupported] = useState(false)
@@ -318,7 +339,7 @@ export default function App() {
     }
     utterance.rate = 0.96
     utterance.pitch = 1.08
-    utterance.onstart = () => setIsSpeaking(true)
+    utterance.onstart = () => { setIsSpeaking(true); setGreetingNeedsTap(false) }
     utterance.onend = () => setIsSpeaking(false)
     utterance.onerror = () => {
       setIsSpeaking(false)
@@ -402,11 +423,16 @@ export default function App() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Authentication failed. Please try again.')
       setUser(data.user)
+      const greeting = createGreeting(data.user)
+      setGreetingText(greeting)
+      setGreetingNeedsTap(true)
+      setAgentActivity([])
       setPassword('')
       setEmail('')
       setAuthError('')
-      setChat([welcomeMessage])
+      setChat([{ role: 'assistant', content: greeting }])
       setChatNotice('')
+      speakReply(greeting)
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Unable to connect to May. Please try again.')
     } finally {
@@ -422,6 +448,9 @@ export default function App() {
       if (!response.ok) throw new Error('Unable to log out. Please try again.')
       setUser(null)
       setChat([welcomeMessage])
+      setGreetingText('')
+      setGreetingNeedsTap(false)
+      setAgentActivity([])
       setChatNotice('')
       setInput('')
       setPassword('')
@@ -465,6 +494,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || 'May could not respond. Please try again.')
 
       setChat((current) => [...current, { role: 'assistant', content: data.reply }])
+      setAgentActivity(Array.isArray(data.agents) ? data.agents : [])
       setChatNotice('')
       if (speakResponse && typeof data.reply === 'string') speakReply(data.reply)
     } catch (error) {
@@ -486,6 +516,7 @@ export default function App() {
     stopSpeaking()
     setVoiceError('')
     setChat([])
+    setAgentActivity([])
     setChatNotice('Conversation cleared. I’m ready for a fresh start. What would you like to work on?')
   }
 
@@ -554,8 +585,8 @@ export default function App() {
           <div className="stage-grid" />
           <div className="stage-heading">
             <div className="eyebrow"><span className="eyebrow-line" /> MAY INTELLIGENCE SYSTEM <span className="eyebrow-code">MI-001 / ACTIVE</span></div>
-            <h1>Good to have you back, <span>Operator.</span></h1>
-            <p>Your personal command environment is ready. Select a system or give May a command.</p>
+            <h1>{greetingText ? greetingText.split(',')[0] : 'Good to have you back'}, <span>Operator {getOperatorName(user)}.</span></h1>
+            <p>Your personal command environment is ready. May coordinates specialist agents when your request needs focused expertise.</p>
           </div>
 
           <div className="stage-content">
@@ -584,6 +615,21 @@ export default function App() {
           <article className="readout"><span>02 / AI CONNECTION</span><strong className="readout-word">{apiStatus === 'connected' ? 'LINKED' : apiStatus === 'checking' ? 'SCANNING' : 'CHECK'}</strong><small>{provider.toUpperCase()} · {apiStatus === 'connected' ? 'Provider configured' : 'Connection status'}</small><div className="readout-bar"><i style={{ width: apiStatus === 'connected' ? '100%' : '38%' }} /></div></article>
           <article className="readout"><span>03 / ACTIVE MODULES</span><strong>05</strong><small>Personal skill systems</small><div className="readout-bar"><i style={{ width: '76%' }} /></div></article>
         </section>
+
+        {agentActivity.length > 0 && (
+          <section className="hud-section agent-command-centre" aria-live="polite">
+            <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">COORDINATION / {String(agentActivity.length).padStart(2, '0')}</span><h2>Agent command centre</h2><p>Specialists selected for the latest Operator request. Handoffs are coordinated by May.</p></div><span className="section-side-note">{agentActivity.every((agent) => agent.status === 'completed' || agent.status === 'ready') ? 'TEAM REPORT RECEIVED' : 'TEAM IN PROGRESS'}</span></div>
+            <div className="agent-array">
+              {agentActivity.map((agent) => (
+                <article className={`agent-card agent-${agent.status}`} key={agent.id}>
+                  <div className="agent-card-top"><span>{agent.id.toUpperCase()}</span><span className="agent-status"><i /> {agent.status.toUpperCase()}</span></div>
+                  <h3>{agent.name}</h3><p>{agent.specialty}</p>
+                  {agent.error && <small>{agent.error}</small>}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="hud-section" id="modules">
           <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">MODULE ARRAY / 05</span><h2>Specialist systems</h2><p>Dedicated capabilities for the areas that move you forward.</p></div><span className="section-side-note">SELECT A MODULE <ChevronRight size={14} /></span></div>
@@ -626,6 +672,9 @@ export default function App() {
               <button type="button" className="voice-control" onClick={() => speakReply("Hello, I'm May. I'm here and ready to help you.")} disabled={availableVoices.length === 0} aria-label="Preview May's selected voice" title="Preview selected voice"><Volume2 size={14} /></button>
             </div>
             <p className="voice-privacy-note">{availableVoices.some((voice) => voice.name === selectedVoiceName) ? `Selected voice: ${selectedVoiceName}. Voice gender labels are not standardised; use the preview to confirm.` : 'Waiting for your browser voice list.'}</p>
+            {greetingNeedsTap && greetingText && (
+              <button type="button" className="greeting-replay" onClick={() => speakReply(greetingText)}><Volume2 size={14} /> PLAY MAY'S WELCOME GREETING</button>
+            )}
             <div className="hud-chat" aria-live="polite">
               {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
               {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
@@ -652,7 +701,7 @@ export default function App() {
               <button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send size={17} /></button>
             </form>
             {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
-            <p className="voice-privacy-note">{speechSupported ? "VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
+            <p className="voice-privacy-note">Microphone is push-to-talk only. May never starts background listening without your action. {speechSupported ? "VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
         </section>
