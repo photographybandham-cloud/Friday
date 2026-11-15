@@ -20,6 +20,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Volume2,
   VolumeX,
   Wallet,
   Zap,
@@ -610,8 +611,9 @@ export default function App() {
                 {availableVoices.length === 0 && <option value="">Browser default</option>}
                 {availableVoices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} ({voice.lang})</option>)}
               </select>
+              <button type="button" className="voice-control" onClick={() => speakReply("Hello, I'm May. I'm here and ready to help you.")} disabled={availableVoices.length === 0} aria-label="Preview May's selected voice" title="Preview selected voice"><Volume2 size={14} /></button>
             </div>
-            <p className="voice-privacy-note">{availableVoices.some((voice) => voice.name === selectedVoiceName) ? `Selected voice: ${selectedVoiceName}. Voice gender labels are not standardised, so listen to the sample to confirm.` : 'Using your browser default voice until its voice list is ready.'}</p>
+            <p className="voice-privacy-note">{availableVoices.some((voice) => voice.name === selectedVoiceName) ? `Selected voice: ${selectedVoiceName}. Voice gender labels are not standardised; use the preview to confirm.` : 'Waiting for your browser voice list.'}</p>
             <div className="hud-chat" aria-live="polite">
               {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
               {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
