@@ -45,6 +45,7 @@ test('Gemini success returns generated text and sends credentials in a header', 
   assert.equal(body.contents[0].role, 'user')
   assert.equal(body.contents[0].parts[0].text, 'Hello')
   assert.ok(body.systemInstruction.parts[0].text.includes('You are May'))
+  assert.equal(body.generationConfig.maxOutputTokens, 1024)
 })
 
 test('Gemini maps assistant messages to model role', async () => {
@@ -131,4 +132,21 @@ test('OpenAI provider errors preserve HTTP status and provider message', async (
     generateReply([{ role: 'user', content: 'Hello' }]),
     (error) => error.status === 401 && error.message === 'Invalid API key.',
   )
+})
+
+
+test('Gemini client timeout returns 504 without starting another long retry', async () => {
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls += 1
+    const error = new Error('Request timed out')
+    error.name = 'TimeoutError'
+    throw error
+  }
+
+  await assert.rejects(
+    generateReply([{ role: 'user', content: 'Hello' }]),
+    (error) => error.status === 504 && error.message.includes('90 seconds'),
+  )
+  assert.equal(calls, 1)
 })
