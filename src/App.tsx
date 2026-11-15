@@ -618,7 +618,7 @@ export default function App() {
 
         {agentActivity.length > 0 && (
           <section className="hud-section agent-command-centre" aria-live="polite">
-            <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">COORDINATION / {String(agentActivity.length).padStart(2, '0')}</span><h2>Agent command centre</h2><p>Specialists selected for the latest Operator request. Handoffs are coordinated by May.</p></div><span className="section-side-note">{agentActivity.every((agent) => agent.status === 'completed' || agent.status === 'ready') ? 'TEAM REPORT RECEIVED' : 'TEAM IN PROGRESS'}</span></div>
+            <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">COORDINATION / {String(agentActivity.length).padStart(2, '0')}</span><h2>Agent command centre</h2><p>Specialists selected for the latest Operator request. Handoffs are coordinated by May.</p></div><span className="section-side-note">{agentActivity.every((agent) => ['completed', 'ready', 'failed'].includes(agent.status)) ? 'TEAM REPORT RECEIVED' : 'TEAM IN PROGRESS'}</span></div>
             <div className="agent-array">
               {agentActivity.map((agent) => (
                 <article className={`agent-card agent-${agent.status}`} key={agent.id}>
