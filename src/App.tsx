@@ -60,25 +60,37 @@ const welcomeMessage: Message = {
   content: "Hello. I'm May, your personal intelligence system. All core interfaces are standing by. What shall we work on?",
 }
 
-function HologramCore({ compact = false }: { compact?: boolean }) {
+type HologramState = 'idle' | 'listening' | 'thinking' | 'speaking'
+
+function HologramCore({ compact = false, state = 'idle' }: { compact?: boolean; state?: HologramState }) {
   return (
-    <div className={`holo-core${compact ? ' holo-core-compact' : ''}`} aria-label="Animated holographic May AI core">
-      <div className="core-aura" />
-      <div className="core-grid" />
-      <div className="core-ring ring-outer"><i /><i /><i /><i /></div>
-      <div className="core-ring ring-middle"><i /><i /><i /></div>
-      <div className="core-ring ring-inner"><i /><i /></div>
-      <div className="core-crosshair" />
-      <div className="core-center">
-        <div className="core-center-glow" />
-        <Orbit size={compact ? 27 : 38} strokeWidth={1.15} />
-        <span>MAY</span>
+    <div
+      className={`energy-avatar${compact ? ' energy-avatar-compact' : ''} energy-${state}`}
+      role="img"
+      aria-label={`May abstract energy avatar, ${state}`}
+    >
+      <div className="energy-aura" />
+      <div className="energy-halo halo-one" />
+      <div className="energy-halo halo-two" />
+      <div className="energy-halo halo-three" />
+      <div className="energy-ribbon ribbon-one" />
+      <div className="energy-ribbon ribbon-two" />
+      <div className="energy-ribbon ribbon-three" />
+      <div className="energy-ribbon ribbon-four" />
+      <div className="energy-orbit orbit-one"><i /><i /><i /></div>
+      <div className="energy-orbit orbit-two"><i /><i /></div>
+      <div className="energy-orbit orbit-three"><i /></div>
+      <div className="energy-core">
+        <span className="energy-core-inner" />
+        <Sparkles size={compact ? 19 : 27} strokeWidth={1.1} />
+        <span className="energy-core-label">MAY</span>
       </div>
-      <div className="core-scan" />
-      <div className="core-particle particle-one" />
-      <div className="core-particle particle-two" />
-      <div className="core-particle particle-three" />
-      <div className="core-particle particle-four" />
+      <div className="energy-particle energy-particle-one" />
+      <div className="energy-particle energy-particle-two" />
+      <div className="energy-particle energy-particle-three" />
+      <div className="energy-particle energy-particle-four" />
+      <div className="energy-particle energy-particle-five" />
+      <div className="energy-particle energy-particle-six" />
     </div>
   )
 }
@@ -490,7 +502,7 @@ export default function App() {
   if (authLoading) {
     return (
       <div className="auth-shell auth-loading">
-        <HologramCore />
+        <HologramCore state={isListening ? 'listening' : sending ? 'thinking' : isSpeaking ? 'speaking' : 'idle'} />
         <p>ESTABLISHING SECURE CONNECTION</p>
       </div>
     )
