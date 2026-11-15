@@ -35,13 +35,12 @@ const modules = [
 ] as const
 
 type Message = { role: 'user' | 'assistant'; content: string }
-type User = { id: string; email: string; createdAt?: string }
+type User = { id: string; email: string; nickname?: string | null; createdAt?: string }
 type ApiStatus = 'checking' | 'connected' | 'key-missing' | 'offline'
 type AgentActivity = { id: string; name: string; specialty: string; status: 'queued' | 'working' | 'completed' | 'failed' | 'ready'; error?: string }
 
 function getOperatorName(user: User) {
-  const rawName = user.email.split('@')[0].replace(/[._-]+/g, ' ').trim()
-  return rawName.replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Operator'
+  return user.nickname?.trim() || 'Operator'
 }
 
 function createGreeting(user: User) {
@@ -53,7 +52,7 @@ function createGreeting(user: User) {
       : hour >= 17 && hour < 21
         ? 'Good evening'
         : 'Good night'
-  return `${salutation}, Operator ${getOperatorName(user)}. May is online and ready to assist you. What would you like to work on?`
+  return `${salutation}, ${getOperatorName(user)}. FRIDAY is online and ready to assist you. What would you like to work on?`
 }
 
 type SpeechRecognitionResultLike = { transcript: string; isFinal?: boolean }
@@ -76,7 +75,7 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
 
 const welcomeMessage: Message = {
   role: 'assistant',
-  content: "Hello. I'm May, your personal intelligence system. All core interfaces are standing by. What shall we work on?",
+  content: "Hello. I'm FRIDAY, your personal intelligence system. All core interfaces are standing by. What shall we work on?",
 }
 
 type HologramState = 'idle' | 'listening' | 'thinking' | 'speaking'
@@ -86,7 +85,7 @@ function HologramCore({ compact = false, state = 'idle' }: { compact?: boolean; 
     <div
       className={`energy-avatar${compact ? ' energy-avatar-compact' : ''} energy-${state}`}
       role="img"
-      aria-label={`May abstract energy avatar, ${state}`}
+      aria-label={`FRIDAY abstract energy avatar, ${state}`}
     >
       <div className="energy-aura" />
       <div className="energy-halo halo-one" />
@@ -102,7 +101,7 @@ function HologramCore({ compact = false, state = 'idle' }: { compact?: boolean; 
       <div className="energy-core">
         <span className="energy-core-inner" />
         <Sparkles size={compact ? 19 : 27} strokeWidth={1.1} />
-        <span className="energy-core-label">MAY</span>
+        <span className="energy-core-label">FRIDAY</span>
       </div>
       <div className="energy-particle energy-particle-one" />
       <div className="energy-particle energy-particle-two" />
@@ -140,7 +139,7 @@ function AuthScreen({
       <div className="auth-ambient ambient-one" />
       <div className="auth-ambient ambient-two" />
       <header className="auth-topline">
-        <div className="may-wordmark"><Sparkles size={19} /> MAY<span> / PERSONAL AI</span></div>
+        <div className="may-wordmark"><Sparkles size={19} /> FRIDAY<span> / PERSONAL AI</span></div>
         <div className="secure-indicator"><span className="status-dot" /> SECURE CONNECTION</div>
       </header>
 
@@ -163,7 +162,7 @@ function AuthScreen({
           </div>
           <div className="auth-mini-core"><HologramCore compact /></div>
           <h2>{authMode === 'login' ? 'Welcome back' : 'Initialize your account'}</h2>
-          <p className="auth-subtitle">{authMode === 'login' ? 'Authenticate to enter your personal workspace.' : 'Create a secure access profile for May.'}</p>
+          <p className="auth-subtitle">{authMode === 'login' ? 'Authenticate to enter your personal workspace.' : 'Create a secure access profile for FRIDAY.'}</p>
 
           <form onSubmit={handleAuth} className="auth-form">
             <label htmlFor="auth-email">EMAIL ADDRESS</label>
@@ -191,13 +190,13 @@ function AuthScreen({
             />
             {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button className="auth-submit" type="submit" disabled={authSending}>
-              <span>{authSending ? 'AUTHENTICATING…' : authMode === 'login' ? 'ENTER MAY' : 'CREATE ACCESS'}</span>
+              <span>{authSending ? 'AUTHENTICATING…' : authMode === 'login' ? 'ENTER FRIDAY' : 'CREATE ACCESS'}</span>
               <ChevronRight size={17} />
             </button>
           </form>
 
           <p className="auth-switch">
-            {authMode === 'login' ? "New to May?" : 'Already have access?'}{' '}
+            {authMode === 'login' ? "New to FRIDAY?" : 'Already have access?'}{' '}
             <button type="button" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
               {authMode === 'login' ? 'Create account' : 'Sign in'}
             </button>
@@ -205,7 +204,7 @@ function AuthScreen({
           <div className="auth-console-foot"><LockKeyhole size={14} /> ENCRYPTED SESSION · ARGON2 PASSWORD PROTECTION</div>
         </section>
       </main>
-      <footer className="auth-footer"><span>MAY INTELLIGENCE</span><span>DESIGNED FOR YOUR NEXT MOVE</span><span>V. 0.1</span></footer>
+      <footer className="auth-footer"><span>FRIDAY INTELLIGENCE</span><span>DESIGNED FOR YOUR NEXT MOVE</span><span>V. 0.1</span></footer>
     </div>
   )
 }
@@ -218,6 +217,9 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
   const [authSending, setAuthSending] = useState(false)
+  const [nicknameDraft, setNicknameDraft] = useState('')
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileMessage, setProfileMessage] = useState('')
 
   const [tasks, setTasks] = useState(['Review today’s priorities', 'Plan one photography post'])
   const [draft, setDraft] = useState('')
@@ -244,6 +246,10 @@ export default function App() {
   const [provider, setProvider] = useState('unknown')
   const [sending, setSending] = useState(false)
   const [activeSection, setActiveSection] = useState('overview')
+
+  useEffect(() => {
+    setNicknameDraft(user?.nickname || '')
+  }, [user?.id, user?.nickname])
 
   useEffect(() => {
     let active = true
@@ -355,7 +361,7 @@ export default function App() {
     }
     utterance.onerror = () => {
       setIsSpeaking(false)
-      setVoiceError('May could not play the spoken response. You can still read it in the chat.')
+      setVoiceError('FRIDAY could not play the spoken response. You can still read it in the chat.')
       if (wakeWordEnabledRef.current) {
         wakeWordPausedRef.current = false
         window.setTimeout(() => startWakeWordListening(), 450)
@@ -419,7 +425,7 @@ export default function App() {
     } catch {
       recognitionRef.current = null
       setIsListening(false)
-      setVoiceError('May could not start the microphone. Please try again.')
+      setVoiceError('FRIDAY could not start the microphone. Please try again.')
     }
   }
 
@@ -504,7 +510,7 @@ export default function App() {
     } catch {
       recognitionRef.current = null
       setIsListening(false)
-      setVoiceError('May could not start wake-word listening. Check microphone permission and try again.')
+      setVoiceError('FRIDAY could not start wake-word listening. Check microphone permission and try again.')
       setWakeWordEnabled(false)
       wakeWordEnabledRef.current = false
     }
@@ -516,7 +522,7 @@ export default function App() {
       return
     }
     stopSpeaking()
-    setVoiceError('Wake-word mode is active. Say “Hey May” followed by your request.')
+    setVoiceError('Wake-word mode is active. Say “Hey FRIDAY” followed by your request.')
     wakeWordPausedRef.current = false
     wakeWordEnabledRef.current = true
     setWakeWordEnabled(true)
@@ -562,9 +568,33 @@ export default function App() {
       setChatNotice('')
       speakReply(greeting)
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Unable to connect to May. Please try again.')
+      setAuthError(error instanceof Error ? error.message : 'Unable to connect to FRIDAY. Please try again.')
     } finally {
       setAuthSending(false)
+    }
+  }
+
+  async function saveOperatorProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!user || profileSaving) return
+    setProfileSaving(true)
+    setProfileMessage('')
+    try {
+      const response = await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: nicknameDraft }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to save nickname.')
+      setUser(data.user)
+      setProfileMessage(data.user.nickname ? 'Nickname saved.' : 'Nickname cleared. FRIDAY will use Operator.')
+      setGreetingText(createGreeting(data.user))
+    } catch (error) {
+      setProfileMessage(error instanceof Error ? error.message : 'Unable to save nickname.')
+    } finally {
+      setProfileSaving(false)
     }
   }
 
@@ -620,14 +650,14 @@ export default function App() {
         setAuthError('Your session has expired. Please log in again.')
         return
       }
-      if (!response.ok) throw new Error(data.error || 'May could not respond. Please try again.')
+      if (!response.ok) throw new Error(data.error || 'FRIDAY could not respond. Please try again.')
 
       setChat((current) => [...current, { role: 'assistant', content: data.reply }])
       setAgentActivity(Array.isArray(data.agents) ? data.agents : [])
       setChatNotice('')
       if (speakResponse && typeof data.reply === 'string') speakReply(data.reply)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not reach May backend.'
+      const message = error instanceof Error ? error.message : 'Could not reach FRIDAY backend.'
       setChatNotice(`Connection notice: ${message}`)
       if (wakeWordEnabledRef.current) {
         wakeWordPausedRef.current = false
@@ -692,7 +722,7 @@ export default function App() {
     <div className="may-interface">
       <div className="interface-noise" />
       <aside className="hud-sidebar">
-        <div className="sidebar-brand"><div className="brand-mark"><Orbit size={21} /></div><div><b>MAY</b><span>PERSONAL INTELLIGENCE</span></div></div>
+        <div className="sidebar-brand"><div className="brand-mark"><Orbit size={21} /></div><div><b>FRIDAY</b><span>PERSONAL INTELLIGENCE</span></div></div>
         <div className="sidebar-divider" />
         <p className="side-label">COMMAND DECK</p>
         <a className={activeSection === 'overview' ? 'side-link active' : 'side-link'} href="#overview" onClick={() => setActiveSection('overview')}><Radar size={17} /> Overview <span>01</span></a>
@@ -705,7 +735,15 @@ export default function App() {
           <b><i className={apiStatus === 'connected' ? 'status-dot' : 'status-dot status-warn'} /> {apiStatus === 'connected' ? 'ONLINE' : apiStatus === 'checking' ? 'CHECKING' : 'ATTENTION'}</b>
           <small>{statusText}</small>
         </div>
-        <div className="sidebar-user"><div className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</div><div className="user-details"><b>OPERATOR</b><span>{user.email}</span></div><button type="button" onClick={handleLogout} title="Sign out" aria-label="Sign out"><LogOut size={16} /></button></div>
+        <form className="operator-profile" onSubmit={saveOperatorProfile}>
+          <label htmlFor="operator-nickname">OPERATOR NICKNAME</label>
+          <div className="operator-profile-row">
+            <input id="operator-nickname" value={nicknameDraft} onChange={(event) => setNicknameDraft(event.target.value)} placeholder="e.g. Boss, Charan" maxLength={40} />
+            <button type="submit" disabled={profileSaving}>{profileSaving ? '…' : 'SAVE'}</button>
+          </div>
+          <small>{profileMessage || `FRIDAY will address you as ${user.nickname || 'Operator'}.`}</small>
+        </form>
+        <div className="sidebar-user"><div className="user-avatar">{user.email.slice(0, 1).toUpperCase()}</div><div className="user-details"><b>{getOperatorName(user).toUpperCase()}</b><span>{user.email}</span></div><button type="button" onClick={handleLogout} title="Sign out" aria-label="Sign out"><LogOut size={16} /></button></div>
       </aside>
 
       <main className="hud-main" id="overview">
@@ -717,9 +755,9 @@ export default function App() {
         <section className="command-stage">
           <div className="stage-grid" />
           <div className="stage-heading">
-            <div className="eyebrow"><span className="eyebrow-line" /> MAY INTELLIGENCE SYSTEM <span className="eyebrow-code">MI-001 / ACTIVE</span></div>
-            <h1>{greetingText ? greetingText.split(',')[0] : 'Good to have you back'}, <span>Operator {getOperatorName(user)}.</span></h1>
-            <p>Your personal command environment is ready. May coordinates specialist agents when your request needs focused expertise.</p>
+            <div className="eyebrow"><span className="eyebrow-line" /> FRIDAY INTELLIGENCE SYSTEM <span className="eyebrow-code">MI-001 / ACTIVE</span></div>
+            <h1>{greetingText ? greetingText.split(',')[0] : 'Good to have you back'}, <span>{getOperatorName(user)}.</span></h1>
+            <p>Your personal command environment is ready. FRIDAY coordinates specialist agents when your request needs focused expertise.</p>
           </div>
 
           <div className="stage-content">
@@ -731,7 +769,7 @@ export default function App() {
             <div className="core-display">
               <div className="core-top-label"><span>FIG. 01</span> HOLOGRAPHIC INTERFACE <span>360° SCAN</span></div>
               <HologramCore state={isListening ? 'listening' : sending ? 'thinking' : isSpeaking ? 'speaking' : 'idle'} />
-              <div className="core-bottom-label"><span className="status-dot" /> MAY CORE <b>{sending ? 'THINKING' : 'READY'}</b></div>
+              <div className="core-bottom-label"><span className="status-dot" /> FRIDAY CORE <b>{sending ? 'THINKING' : 'READY'}</b></div>
             </div>
 
             <div className="data-rail data-rail-right">
@@ -751,7 +789,7 @@ export default function App() {
 
         {agentActivity.length > 0 && (
           <section className="hud-section agent-command-centre" aria-live="polite">
-            <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">COORDINATION / {String(agentActivity.length).padStart(2, '0')}</span><h2>Agent command centre</h2><p>Specialists selected for the latest Operator request. Handoffs are coordinated by May.</p></div><span className="section-side-note">{agentActivity.every((agent) => ['completed', 'ready', 'failed'].includes(agent.status)) ? 'TEAM REPORT RECEIVED' : 'TEAM IN PROGRESS'}</span></div>
+            <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">COORDINATION / {String(agentActivity.length).padStart(2, '0')}</span><h2>Agent command centre</h2><p>Specialists selected for the latest Operator request. Handoffs are coordinated by FRIDAY.</p></div><span className="section-side-note">{agentActivity.every((agent) => ['completed', 'ready', 'failed'].includes(agent.status)) ? 'TEAM REPORT RECEIVED' : 'TEAM IN PROGRESS'}</span></div>
             <div className="agent-array">
               {agentActivity.map((agent) => (
                 <article className={`agent-card agent-${agent.status}`} key={agent.id}>
@@ -789,58 +827,58 @@ export default function App() {
           </article>
 
           <article className="hud-panel chat-panel" id="chat">
-            <div className="panel-heading"><div><span className="section-code">DIRECT LINK / 04</span><h2>Communicate with May</h2></div><button className="new-chat" type="button" onClick={clearConversation} disabled={sending}><RotateCcw size={14} /> RESET</button></div>
-            <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {wakeWordEnabled ? (wakeCommandPending ? 'WAKE PHRASE HEARD — AWAITING COMMAND' : isListening ? 'HEY MAY LISTENING' : 'HEY MAY PAUSED') : isListening ? 'LISTENING' : isSpeaking ? 'MAY IS SPEAKING' : sending ? 'MAY IS PROCESSING' : 'READY FOR INPUT'}</div>
+            <div className="panel-heading"><div><span className="section-code">DIRECT LINK / 04</span><h2>Communicate with FRIDAY</h2></div><button className="new-chat" type="button" onClick={clearConversation} disabled={sending}><RotateCcw size={14} /> RESET</button></div>
+            <div className="chat-state"><span className={`status-dot${isListening ? ' voice-active-dot' : ''}`} /> ENCRYPTED CHANNEL <span>·</span> {wakeWordEnabled ? (wakeCommandPending ? 'WAKE PHRASE HEARD — AWAITING COMMAND' : isListening ? 'HEY FRIDAY LISTENING' : 'HEY FRIDAY PAUSED') : isListening ? 'LISTENING' : isSpeaking ? 'FRIDAY IS SPEAKING' : sending ? 'FRIDAY IS PROCESSING' : 'READY FOR INPUT'}</div>
             <div className="voice-language-row">
-              <button type="button" className={wakeWordEnabled ? 'voice-control listening' : 'voice-control'} onClick={wakeWordEnabled ? disableWakeWord : enableWakeWord} aria-pressed={wakeWordEnabled} title={wakeWordEnabled ? 'Pause Hey May wake-word listening' : 'Enable Hey May wake-word listening'}>{wakeWordEnabled ? <MicOff size={14} /> : <Mic size={14} />} {wakeWordEnabled ? 'HEY MAY ON' : 'ENABLE HEY MAY'}</button>
+              <button type="button" className={wakeWordEnabled ? 'voice-control listening' : 'voice-control'} onClick={wakeWordEnabled ? disableWakeWord : enableWakeWord} aria-pressed={wakeWordEnabled} title={wakeWordEnabled ? 'Pause Hey FRIDAY wake-word listening' : 'Enable Hey FRIDAY wake-word listening'}>{wakeWordEnabled ? <MicOff size={14} /> : <Mic size={14} />} {wakeWordEnabled ? 'HEY FRIDAY ON' : 'ENABLE HEY FRIDAY'}</button>
               <label htmlFor="voice-language">VOICE LANGUAGE</label>
               <select id="voice-language" value={voiceLanguage} onChange={(event) => setVoiceLanguage(event.target.value)}>
                 <option value="en-IN">English (India)</option>
                 <option value="te-IN">తెలుగు</option>
               </select>
-              <label htmlFor="may-voice">MAY'S VOICE</label>
-              <select id="may-voice" value={selectedVoiceName} onChange={(event) => setSelectedVoiceName(event.target.value)} disabled={availableVoices.length === 0}>
+              <label htmlFor="friday-voice">FRIDAY'S VOICE</label>
+              <select id="friday-voice" value={selectedVoiceName} onChange={(event) => setSelectedVoiceName(event.target.value)} disabled={availableVoices.length === 0}>
                 {availableVoices.length === 0 && <option value="">Browser default</option>}
                 {availableVoices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} ({voice.lang})</option>)}
               </select>
-              <button type="button" className="voice-control" onClick={() => speakReply("Hello, I'm May. I'm here and ready to help you.")} disabled={availableVoices.length === 0} aria-label="Preview May's selected voice" title="Preview selected voice"><Volume2 size={14} /></button>
+              <button type="button" className="voice-control" onClick={() => speakReply("Hello, I'm FRIDAY. I'm here and ready to help you.")} disabled={availableVoices.length === 0} aria-label="Preview FRIDAY's selected voice" title="Preview selected voice"><Volume2 size={14} /></button>
             </div>
             <p className="voice-privacy-note">{availableVoices.some((voice) => voice.name === selectedVoiceName) ? `Selected voice: ${selectedVoiceName}. Voice gender labels are not standardised; use the preview to confirm.` : 'Waiting for your browser voice list.'}</p>
             {greetingNeedsTap && greetingText && (
-              <button type="button" className="greeting-replay" onClick={() => speakReply(greetingText)}><Volume2 size={14} /> PLAY MAY'S WELCOME GREETING</button>
+              <button type="button" className="greeting-replay" onClick={() => speakReply(greetingText)}><Volume2 size={14} /> PLAY FRIDAY'S WELCOME GREETING</button>
             )}
             <div className="hud-chat" aria-live="polite">
-              {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'MAY / AI'}</span><p>{message.content}</p></div>)}
+              {chat.map((message, index) => <div className={`chat-message ${message.role}`} key={index}><span className="message-tag">{message.role === 'user' ? 'OPERATOR' : 'FRIDAY / AI'}</span><p>{message.content}</p></div>)}
               {chatNotice && <div className="chat-message assistant chat-notice" role="status"><span className="message-tag">SYSTEM NOTICE</span><p>{chatNotice}</p></div>}
-              {sending && <div className="chat-message assistant"><span className="message-tag">MAY / AI</span><p className="thinking-dots"><i /><i /><i /></p></div>}
+              {sending && <div className="chat-message assistant"><span className="message-tag">FRIDAY / AI</span><p className="thinking-dots"><i /><i /><i /></p></div>}
             </div>
             <form className="command-input" onSubmit={sendMessage}>
               <span className="input-prompt">›</span>
-              <input value={input} onChange={(event) => setInput(event.target.value)} placeholder={isListening ? 'Listening to your voice…' : 'Transmit a command to May…'} disabled={sending} />
+              <input value={input} onChange={(event) => setInput(event.target.value)} placeholder={isListening ? 'Listening to your voice…' : 'Transmit a command to FRIDAY…'} disabled={sending} />
               <button
                 type="button"
                 className={`voice-control${isListening ? ' listening' : ''}`}
                 onClick={isListening ? stopListening : startListening}
                 disabled={sending}
                 aria-label={isListening ? 'Stop listening' : 'Start voice input'}
-                title={isListening ? 'Stop listening' : 'Speak to May'}
+                title={isListening ? 'Stop listening' : 'Speak to FRIDAY'}
               >
                 {isListening ? <MicOff size={16} /> : <Mic size={16} />}
               </button>
               {isSpeaking && (
-                <button type="button" className="voice-control" onClick={stopSpeaking} aria-label="Stop May speaking" title="Stop May speaking">
+                <button type="button" className="voice-control" onClick={stopSpeaking} aria-label="Stop FRIDAY speaking" title="Stop FRIDAY speaking">
                   <VolumeX size={16} />
                 </button>
               )}
               <button type="submit" aria-label="Send message" disabled={sending || !input.trim()}><Send size={17} /></button>
             </form>
             {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
-            <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY MAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY MAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY MAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT MAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
+            <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY FRIDAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY FRIDAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY FRIDAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT FRIDAY BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
         </section>
 
-        <footer className="hud-footer"><span><ShieldCheck size={14} /> PRIVATE OPERATOR WORKSPACE</span><span>MAY INTELLIGENCE SYSTEMS <i /> BUILD 0.1</span><span>DESIGNED TO WORK WITH YOU</span></footer>
+        <footer className="hud-footer"><span><ShieldCheck size={14} /> PRIVATE OPERATOR WORKSPACE</span><span>FRIDAY INTELLIGENCE SYSTEMS <i /> BUILD 0.1</span><span>DESIGNED TO WORK WITH YOU</span></footer>
       </main>
     </div>
   )
