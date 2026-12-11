@@ -7,6 +7,8 @@ import { config } from './config.js'
 import { coordinateAgents } from './agents/orchestrator.js'
 import authRoutes from './auth-routes.js'
 import conversationRoutes from './conversation-routes.js'
+import memoryRoutes from './memory-routes.js'
+import feedbackRoutes from './feedback-routes.js'
 import { requireAuth } from './middleware.js'
 import { requireAllowedOrigin } from './origin-guard.js'
 import { isPiperConfigured, synthesizeSpeech } from './tts.js'
@@ -59,6 +61,8 @@ app.get('/api/health', (_request, response) => {
 // Authentication endpoints.
 app.use('/api/auth', authRoutes)
 app.use('/api/conversations', conversationRoutes)
+app.use('/api/memories', memoryRoutes)
+app.use('/api/feedback', feedbackRoutes)
 
 const messageSchema = z.object({
   messages: z.array(z.object({
