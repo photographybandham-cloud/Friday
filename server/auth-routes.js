@@ -102,10 +102,13 @@ router.post('/device-codes', requireAuth, async (request, response) => {
   const parsed = deviceNameSchema.safeParse(request.body)
   if (!parsed.success) return response.status(400).json({ error: 'Enter a device name up to 80 characters.' })
   try {
+    const activeDevices = await prisma.device.count({ where: { userId: request.user.id, revokedAt: null } })
+    if (activeDevices >= 10) return response.status(409).json({ error: 'Device limit reached. Revoke an old device before pairing another.' })
     const code = createSessionToken()
     const tokenHash = hashSessionToken(code)
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
-    await prisma.devicePairingCode.deleteMany({ where: { userId: request.user.id, OR: [{ expiresAt: { lte: new Date() } }, { usedAt: { not: null } }] } })
+    // Keep only one pending pairing code per owner; generating a new one invalidates the previous code.
+    await prisma.devicePairingCode.deleteMany({ where: { userId: request.user.id } })
     await prisma.devicePairingCode.create({ data: { userId: request.user.id, name: parsed.data.name, tokenHash, expiresAt } })
     return response.status(201).json({ code, expiresAt, message: 'This one-time code expires in five minutes. Enter it only on your own device over your private VPN.' })
   } catch (error) {
