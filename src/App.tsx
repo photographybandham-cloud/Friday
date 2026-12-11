@@ -843,6 +843,30 @@ export default function App() {
     finally { setFeedbackSaving(false) }
   }
 
+  async function createDeviceCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (deviceSaving || !deviceName.trim()) return
+    setDeviceSaving(true); setDeviceStatus(''); setDeviceCode('')
+    try {
+      const response = await fetch('/api/auth/device-codes', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: deviceName }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to create a device code.')
+      setDeviceCode(data.code)
+      setDeviceStatus('Code created. It expires in five minutes and can be used once. Keep it private.')
+    } catch (error) { setDeviceStatus(error instanceof Error ? error.message : 'Unable to create device code.') }
+    finally { setDeviceSaving(false) }
+  }
+
+  async function revokeDevice(id: string) {
+    if (!window.confirm('Revoke this device now? Its FRIDAY sessions will stop working.')) return
+    try {
+      const response = await fetch('/api/auth/devices/' + id, { method: 'DELETE', credentials: 'include' })
+      if (!response.ok) throw new Error('Unable to revoke this device.')
+      setDevices((current) => current.map((device) => device.id === id ? { ...device, revokedAt: new Date().toISOString() } : device))
+      setDeviceStatus('Device revoked. Its sessions are no longer valid.')
+    } catch (error) { setDeviceStatus(error instanceof Error ? error.message : 'Unable to revoke device.') }
+  }
+
   async function submitMessage(rawContent: string, speakResponse = false) {
     const content = rawContent.trim()
     if (!content || sending || !user) return
@@ -1159,6 +1183,23 @@ export default function App() {
               <button className="new-chat" type="submit" disabled={feedbackSaving}>{feedbackSaving ? 'SENDING…' : 'SUBMIT FEEDBACK'}</button>
             </form>
             {feedbackStatus && <p className="voice-feedback" role="status">{feedbackStatus}</p>}
+          </article>
+        </section>
+
+        <section className="hud-section" id="devices">
+          <article className="hud-panel device-panel">
+            <div className="panel-heading"><div><span className="section-code">SECURE ACCESS / 07</span><h2>Approved devices</h2></div><span className="panel-count">{devices.filter((device) => !device.revokedAt).length} ACTIVE</span></div>
+            <p className="voice-privacy-note">Create a short-lived code from this approved laptop, then enter it on your own phone while both devices are connected to your private VPN. The code is single-use and expires after five minutes. Never share it.</p>
+            <form className="device-entry" onSubmit={createDeviceCode}>
+              <input value={deviceName} onChange={(event) => setDeviceName(event.target.value)} placeholder="Device name, e.g. My Android phone" maxLength={80} required />
+              <button className="new-chat" type="submit" disabled={deviceSaving}>{deviceSaving ? 'CREATING…' : 'GENERATE PHONE PAIRING CODE'}</button>
+            </form>
+            {deviceCode && <div className="device-code"><span>ONE-TIME CODE · EXPIRES IN 5 MINUTES</span><code>{deviceCode}</code><small>Enter this code on the phone's FRIDAY pairing screen. Do not send it in chat.</small></div>}
+            {deviceStatus && <p className="voice-feedback" role="status">{deviceStatus}</p>}
+            <div className="device-list">
+              {devices.length === 0 ? <p className="voice-privacy-note">No mobile devices have been paired yet.</p> : devices.map((device) => <article className="device-item" key={device.id}><div><b>{device.name}</b><small>{device.revokedAt ? 'REVOKED' : 'APPROVED'} · Added {new Date(device.createdAt).toLocaleDateString()}</small></div>{!device.revokedAt && <button className="new-chat" type="button" onClick={() => void revokeDevice(device.id)}>REVOKE</button>}</article>)}
+            </div>
+            <p className="voice-privacy-note">Mobile access is not available over ordinary Wi-Fi or the public internet. First configure Tailscale on the laptop and phone, then expose the local preview through Tailscale Serve with HTTPS. Do not change the backend bind address to 0.0.0.0.</p>
           </article>
         </section>
 
