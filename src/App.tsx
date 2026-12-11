@@ -766,14 +766,24 @@ export default function App() {
     void submitMessage(input)
   }
 
-  function clearConversation() {
-    if (sending) return
+  async function clearConversation() {
+    if (sending || !user) return
     stopListening()
     stopSpeaking()
     setVoiceError('')
     setChat([])
     setAgentActivity([])
-    setChatNotice('Conversation cleared. I’m ready for a fresh start. What would you like to work on?')
+    setConversationId(null)
+    setChatNotice('Starting a new conversation…')
+    try {
+      const response = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      if (!response.ok) throw new Error('Unable to start a new conversation.')
+      const data = await response.json()
+      setConversationId(data.conversation.id)
+      setChatNotice('New conversation ready. Earlier conversations remain saved in your private history.')
+    } catch (error) {
+      setChatNotice(error instanceof Error ? error.message : 'Unable to start a new conversation.')
+    }
   }
 
   const statusText = apiStatus === 'checking'
