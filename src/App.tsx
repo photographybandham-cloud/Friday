@@ -133,6 +133,9 @@ function AuthScreen({
   pairingCode,
   setPairingCode,
   handleLocalPair,
+  devicePairingCode,
+  setDevicePairingCode,
+  handleDevicePair,
   handleAuth,
 }: {
   authMode: 'login' | 'register'
@@ -146,6 +149,9 @@ function AuthScreen({
   pairingCode: string
   setPairingCode: (value: string) => void
   handleLocalPair: (event: FormEvent<HTMLFormElement>) => void
+  devicePairingCode: string
+  setDevicePairingCode: (value: string) => void
+  handleDevicePair: (event: FormEvent<HTMLFormElement>) => void
   handleAuth: (event: FormEvent<HTMLFormElement>) => void
 }) {
   return (
@@ -185,6 +191,13 @@ function AuthScreen({
             <p className="auth-subtitle">On this laptop, run <code>npm run owner:pair</code> in the FRIDAY project folder. The code expires in five minutes and works once.</p>
           </form>
           <div className="auth-console-foot"><LockKeyhole size={14} /> LOCAL-ONLY OWNER PAIRING · ONE-TIME CODE</div>
+
+          <form onSubmit={handleDevicePair} className="auth-form local-pair-form">
+            <label htmlFor="device-pairing-code">PAIR YOUR PHONE OR TABLET</label>
+            <input id="device-pairing-code" type="text" autoComplete="off" placeholder="Enter the one-time device code" value={devicePairingCode} onChange={(event) => setDevicePairingCode(event.target.value)} maxLength={50} required />
+            <button className="auth-submit" type="submit" disabled={authSending}><span>{authSending ? "PAIRING…" : "PAIR THIS DEVICE"}</span><ChevronRight size={17} /></button>
+            <p className="auth-subtitle">Generate the code from your already approved FRIDAY laptop session. Use it only over your private VPN.</p>
+          </form>
 
           <form onSubmit={handleAuth} className="auth-form">
             <label htmlFor="auth-email">EMAIL ADDRESS</label>
@@ -253,6 +266,12 @@ export default function App() {
   const [feedbackComment, setFeedbackComment] = useState('')
   const [feedbackStatus, setFeedbackStatus] = useState('')
   const [feedbackSaving, setFeedbackSaving] = useState(false)
+  const [deviceName, setDeviceName] = useState('My phone')
+  const [deviceCode, setDeviceCode] = useState('')
+  const [deviceStatus, setDeviceStatus] = useState('')
+  const [devices, setDevices] = useState<Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null; revokedAt: string | null }>>([])
+  const [deviceSaving, setDeviceSaving] = useState(false)
+  const [devicePairingCode, setDevicePairingCode] = useState('')
 
   const [tasks, setTasks] = useState(['Review today’s priorities', 'Plan one photography post'])
   const [draft, setDraft] = useState('')
@@ -293,6 +312,16 @@ export default function App() {
       .then(async (response) => { if (!response.ok) throw new Error('Unable to load saved memories.'); return response.json() })
       .then((data) => { if (active) setMemories(Array.isArray(data.memories) ? data.memories : []) })
       .catch((error) => { if (active) setMemoryStatus(error instanceof Error ? error.message : 'Memory is unavailable.') })
+    return () => { active = false }
+  }, [user?.id])
+
+  useEffect(() => {
+    let active = true
+    if (!user) { setDevices([]); return () => { active = false } }
+    fetch('/api/auth/devices', { credentials: 'include' })
+      .then(async (response) => { if (!response.ok) throw new Error('Unable to load approved devices.'); return response.json() })
+      .then((data) => { if (active) setDevices(Array.isArray(data.devices) ? data.devices : []) })
+      .catch((error) => { if (active) setDeviceStatus(error instanceof Error ? error.message : 'Device list is unavailable.') })
     return () => { active = false }
   }, [user?.id])
 
@@ -648,6 +677,23 @@ export default function App() {
     setVoiceError('Wake-word listening is paused.')
   }
 
+  async function handleDevicePair(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (authSending || !devicePairingCode.trim()) return
+    setAuthError(''); setAuthSending(true)
+    try {
+      const response = await fetch('/api/auth/device-pair', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: devicePairingCode.trim() }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to pair this device.')
+      setUser(data.user)
+      const greeting = createGreeting(data.user)
+      setGreetingText(greeting); setGreetingNeedsTap(true); setDevicePairingCode(''); setAuthError('')
+      setChat([{ role: 'assistant', content: greeting }]); setChatNotice('')
+      speakReply(greeting)
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Unable to pair this device.') }
+    finally { setAuthSending(false) }
+  }
+
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (authSending) return
@@ -923,6 +969,9 @@ export default function App() {
         pairingCode={pairingCode}
         setPairingCode={setPairingCode}
         handleLocalPair={handleLocalPair}
+        devicePairingCode={devicePairingCode}
+        setDevicePairingCode={setDevicePairingCode}
+        handleDevicePair={handleDevicePair}
         handleAuth={handleAuth}
       />
     )
