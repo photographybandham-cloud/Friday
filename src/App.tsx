@@ -590,6 +590,8 @@ export default function App() {
 
     const recognition = new Recognition()
     let handledResult = false
+    let commandTimer: number | null = null
+    let latestCommand = ''
     recognition.lang = voiceLanguage
     recognition.continuous = true
     recognition.interimResults = false
@@ -600,8 +602,10 @@ export default function App() {
     }
     recognition.onresult = (event) => {
       if (handledResult || sending || isSpeaking) return
+
+      // Read all final results from this recognition session, not just the
+      // newest result. Chrome can split one spoken sentence into several parts.
       const finalText = Array.from(event.results)
-        .slice(event.resultIndex ?? 0)
         .filter((result) => result[0]?.isFinal !== false)
         .map((result) => result[0]?.transcript || '')
         .join(' ')
@@ -616,8 +620,6 @@ export default function App() {
         ? finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!: .\s-]*/i, '').trim()
         : finalText.trim()
 
-      // Chrome can emit the wake phrase as its own final result before the
-      // rest of the sentence. Keep the mic active and wait for the actual command.
       if (wakeMatch && !command) {
         conversationModeRef.current = true
         wakeCommandPendingRef.current = true
@@ -626,18 +628,29 @@ export default function App() {
         return
       }
 
-      handledResult = true
-      wakeCommandPendingRef.current = false
-      setWakeCommandPending(false)
-      wakeWordPausedRef.current = true
-      recognition.stop()
-      setIsListening(false)
-      conversationModeRef.current = true
-      if (conversationTimeoutRef.current !== null) window.clearTimeout(conversationTimeoutRef.current)
+      if (!command) return
+      latestCommand = command
+      setVoiceError('FRIDAY is listening. Finish your sentence…')
 
-      setInput(command)
-      setVoiceError('FRIDAY is processing your request…')
-      void submitMessage(command, true)
+      // Wait for a short pause so multiple speech-recognition segments can
+      // be combined before FRIDAY sends the request.
+      if (commandTimer !== null) window.clearTimeout(commandTimer)
+      commandTimer = window.setTimeout(() => {
+        if (handledResult || !latestCommand) return
+        handledResult = true
+        commandTimer = null
+        wakeCommandPendingRef.current = false
+        setWakeCommandPending(false)
+        wakeWordPausedRef.current = true
+        recognition.stop()
+        setIsListening(false)
+        conversationModeRef.current = true
+        if (conversationTimeoutRef.current !== null) window.clearTimeout(conversationTimeoutRef.current)
+
+        setInput(latestCommand)
+        setVoiceError('FRIDAY is processing your request…')
+        void submitMessage(latestCommand, true)
+      }, 1300)
     }
     recognition.onerror = (event) => {
       if (event.error === 'no-speech') return
@@ -655,6 +668,8 @@ export default function App() {
     recognition.onend = () => {
       setIsListening(false)
       if (recognitionRef.current === recognition) recognitionRef.current = null
+      // Let the pending command debounce finish before starting a new session.
+      if (commandTimer !== null) return
       if (wakeWordEnabledRef.current && !wakeWordPausedRef.current) {
         window.setTimeout(() => startWakeWordListening(), 500)
       }
@@ -671,7 +686,6 @@ export default function App() {
       wakeWordEnabledRef.current = false
     }
   }
-
   function enableWakeWord() {
     if (!speechSupported) {
       setVoiceError('Wake-word listening is not supported in this browser. Try a recent version of Chrome or Edge.')
