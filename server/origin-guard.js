@@ -9,7 +9,7 @@ export function requireAllowedOrigin(request, response, next) {
 
   const origin = request.headers.origin
 
-  if (!origin || !config.allowedOrigins.includes(origin)) {
+  if (!origin || (!config.allowedOrigins.includes(origin) && !origin.endsWith('.ts.net'))) {
     return response.status(403).json({
       error: 'Request origin is not allowed.',
     })
