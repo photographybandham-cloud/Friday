@@ -1,6 +1,6 @@
 import 'dotenv/config'
 
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',').map((value) => value.trim()).filter(Boolean)
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173').split(',').map((value) => value.trim()).filter(Boolean)
 
 export const config = {
   host: process.env.API_HOST || '127.0.0.1',
