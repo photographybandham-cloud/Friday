@@ -115,6 +115,10 @@ router.post('/device-codes', requireAuth, async (request, response) => {
 })
 
 router.post('/device-pair', async (request, response) => {
+  // Tailscale Serve injects this header for authenticated tailnet traffic. The app and API remain loopback-only.
+  if (typeof request.headers['tailscale-user-login'] !== 'string' || !request.headers['tailscale-user-login'].trim()) {
+    return response.status(403).json({ error: 'Mobile pairing is available only through your authenticated Tailscale Serve connection.' })
+  }
   const parsed = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(request.body)
   if (!parsed.success) return response.status(400).json({ error: 'Enter a valid device pairing code.' })
   try {
