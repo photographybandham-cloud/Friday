@@ -14,5 +14,6 @@ export default defineConfig({
   preview: {
     port: 4173,
     strictPort: true,
+    allowedHosts: ['.ts.net'],
   },
 })
