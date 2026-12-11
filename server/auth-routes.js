@@ -35,7 +35,7 @@ function getSessionToken(request) {
 function setSessionCookie(response, token) {
   response.cookie(config.sessionCookieName, token, {
     httpOnly: true,
-    secure: config.isProduction,
+    secure: config.isProduction || request.secure || request.headers['x-forwarded-proto'] === 'https',
     sameSite: 'lax',
     path: '/',
     maxAge: config.sessionDurationMs,
