@@ -35,6 +35,7 @@ const modules = [
 ] as const
 
 type Message = { role: 'user' | 'assistant'; content: string }
+type PersonalMemory = { id: string; title: string; content: string; category: string; createdAt: string; updatedAt: string }
 type User = { id: string; email: string; nickname?: string | null; createdAt?: string }
 type ApiStatus = 'checking' | 'connected' | 'key-missing' | 'offline'
 type AgentActivity = { id: string; name: string; specialty: string; status: 'queued' | 'working' | 'completed' | 'failed' | 'ready'; error?: string }
@@ -227,6 +228,16 @@ export default function App() {
   const [nicknameDraft, setNicknameDraft] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
+  const [memories, setMemories] = useState<PersonalMemory[]>([])
+  const [memoryTitle, setMemoryTitle] = useState('')
+  const [memoryContent, setMemoryContent] = useState('')
+  const [memoryCategory, setMemoryCategory] = useState('general')
+  const [memoryStatus, setMemoryStatus] = useState('')
+  const [memorySaving, setMemorySaving] = useState(false)
+  const [feedbackRating, setFeedbackRating] = useState(5)
+  const [feedbackComment, setFeedbackComment] = useState('')
+  const [feedbackStatus, setFeedbackStatus] = useState('')
+  const [feedbackSaving, setFeedbackSaving] = useState(false)
 
   const [tasks, setTasks] = useState(['Review today’s priorities', 'Plan one photography post'])
   const [draft, setDraft] = useState('')
@@ -259,6 +270,16 @@ export default function App() {
   useEffect(() => {
     setNicknameDraft(user?.nickname || '')
   }, [user?.id, user?.nickname])
+
+  useEffect(() => {
+    let active = true
+    if (!user) { setMemories([]); return () => { active = false } }
+    fetch('/api/memories', { credentials: 'include' })
+      .then(async (response) => { if (!response.ok) throw new Error('Unable to load saved memories.'); return response.json() })
+      .then((data) => { if (active) setMemories(Array.isArray(data.memories) ? data.memories : []) })
+      .catch((error) => { if (active) setMemoryStatus(error instanceof Error ? error.message : 'Memory is unavailable.') })
+    return () => { active = false }
+  }, [user?.id])
 
   // Restore the most recently updated conversation for this authenticated owner.
   useEffect(() => {
@@ -689,6 +710,59 @@ export default function App() {
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Logout failed.')
     }
+  }
+
+  async function saveMemory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!memoryTitle.trim() || !memoryContent.trim() || memorySaving) return
+    setMemorySaving(true)
+    setMemoryStatus('')
+    try {
+      const response = await fetch('/api/memories', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: memoryTitle, content: memoryContent, category: memoryCategory }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to save memory.')
+      setMemories((current) => [data.memory, ...current])
+      setMemoryTitle(''); setMemoryContent(''); setMemoryCategory('general')
+      setMemoryStatus('Memory saved. FRIDAY will not create memories automatically.')
+    } catch (error) { setMemoryStatus(error instanceof Error ? error.message : 'Unable to save memory.') }
+    finally { setMemorySaving(false) }
+  }
+
+  async function deleteMemory(id: string) {
+    if (!window.confirm('Delete this saved memory? This cannot be undone.')) return
+    try {
+      const response = await fetch('/api/memories/' + id, { method: 'DELETE', credentials: 'include' })
+      if (!response.ok) throw new Error('Unable to delete memory.')
+      setMemories((current) => current.filter((memory) => memory.id !== id))
+      setMemoryStatus('Memory deleted.')
+    } catch (error) { setMemoryStatus(error instanceof Error ? error.message : 'Unable to delete memory.') }
+  }
+
+  async function editMemory(memory: PersonalMemory) {
+    const title = window.prompt('Edit memory title:', memory.title)
+    if (title === null) return
+    const content = window.prompt('Edit saved memory:', memory.content)
+    if (content === null) return
+    try {
+      const response = await fetch('/api/memories/' + memory.id, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, content }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to update memory.')
+      setMemories((current) => current.map((item) => item.id === memory.id ? data.memory : item))
+      setMemoryStatus('Memory updated.')
+    } catch (error) { setMemoryStatus(error instanceof Error ? error.message : 'Unable to update memory.') }
+  }
+
+  async function submitFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (feedbackSaving) return
+    setFeedbackSaving(true); setFeedbackStatus('')
+    try {
+      const response = await fetch('/api/feedback', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: feedbackRating, comment: feedbackComment, ...(conversationId ? { conversationId } : {}) }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to submit feedback.')
+      setFeedbackComment(''); setFeedbackStatus('Thank you. Your feedback has been saved privately.')
+    } catch (error) { setFeedbackStatus(error instanceof Error ? error.message : 'Unable to submit feedback.') }
+    finally { setFeedbackSaving(false) }
   }
 
   async function submitMessage(rawContent: string, speakResponse = false) {
