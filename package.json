@@ -4,13 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "vite preview --host 127.0.0.1",
     "dev:server": "node --watch server/index.js",
     "start:server": "node server/index.js",
     "test": "node --test",
-    "diagnose:gemini": "node scripts/diagnose-gemini.js"
+    "diagnose:gemini": "node scripts/diagnose-gemini.js",
+    "owner:pair": "node scripts/create-local-pairing-code.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

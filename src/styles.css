@@ -520,3 +520,62 @@ a { color: inherit; text-decoration: none; }
 .operator-profile-row button { padding: 0 9px; border: 1px solid var(--line-strong); color: var(--cyan); background: rgba(20, 80, 100, .22); font: 9px var(--mono); }
 .operator-profile-row button:disabled { opacity: .5; cursor: wait; }
 .operator-profile small { display: block; margin-top: 7px; color: var(--muted); font-size: 9px; line-height: 1.5; }
+
+
+/* FRIDAY explicit memory and feedback controls */
+.memory-feedback-grid { align-items: start; }
+.memory-entry, .feedback-entry { display: grid; gap: 10px; margin-top: 14px; }
+.memory-entry input, .memory-entry select, .memory-entry textarea,
+.feedback-entry select, .feedback-entry textarea {
+  width: 100%; min-width: 0; padding: 11px 12px; color: var(--text);
+  border: 1px solid var(--line); background: rgba(2, 12, 21, .82);
+  outline: none; font: 11px/1.5 Inter, sans-serif; border-radius: 2px;
+}
+.memory-entry textarea, .feedback-entry textarea { resize: vertical; }
+.memory-entry input:focus, .memory-entry select:focus, .memory-entry textarea:focus,
+.feedback-entry select:focus, .feedback-entry textarea:focus { border-color: var(--cyan); }
+.feedback-entry label { color: #9bc1d0; font: 10px var(--mono); letter-spacing: .5px; }
+.memory-list { display: grid; gap: 9px; margin-top: 18px; }
+.memory-item { display: flex; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--line); background: rgba(5, 20, 31, .55); }
+.memory-item > div:first-child { min-width: 0; }
+.memory-item b { display: block; color: var(--text); font-size: 12px; }
+.memory-item small { display: block; margin-top: 5px; color: var(--cyan); font: 8px var(--mono); letter-spacing: .7px; }
+.memory-item p { margin: 8px 0 0; color: var(--muted); font: 11px/1.6 Inter, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.memory-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.memory-actions .new-chat { margin: 0; padding: 7px 9px; }
+@media (max-width: 700px) {
+  .memory-feedback-grid { grid-template-columns: 1fr; }
+  .memory-item { flex-direction: column; }
+  .memory-actions { flex-direction: row; }
+}
+
+
+/* FRIDAY approved device controls */
+.device-panel { max-width: 100%; }
+.device-entry { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.device-entry input { flex: 1 1 240px; min-width: 0; padding: 10px 12px; color: var(--text); border: 1px solid var(--line); background: rgba(2, 12, 21, .82); outline: none; font: 11px Inter, sans-serif; }
+.device-entry input:focus { border-color: var(--cyan); }
+.device-code { display: grid; gap: 8px; margin-top: 13px; padding: 14px; border: 1px solid rgba(91, 191, 255, .35); background: rgba(8, 34, 49, .65); }
+.device-code span { color: var(--cyan); font: 8px var(--mono); letter-spacing: .8px; }
+.device-code code { color: #e4f7ff; font: 600 16px var(--mono); overflow-wrap: anywhere; user-select: all; }
+.device-code small { color: var(--muted); font: 10px/1.5 Inter, sans-serif; }
+.device-list { display: grid; gap: 8px; margin-top: 16px; }
+.device-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); background: rgba(5, 20, 31, .55); }
+.device-item b { display: block; color: var(--text); font-size: 11px; }
+.device-item small { display: block; margin-top: 5px; color: var(--muted); font: 8px var(--mono); letter-spacing: .4px; }
+@media (max-width: 700px) { .device-item { align-items: flex-start; } }
+
+
+/* FRIDAY saved conversation archive */
+.conversation-history-list { display: grid; gap: 8px; margin-top: 14px; }
+.history-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 13px 15px; color: var(--text); text-align: left; border: 1px solid var(--line); background: rgba(5, 20, 31, .62); cursor: pointer; }
+.history-item:hover, .history-item.active { border-color: rgba(85, 228, 255, .55); background: rgba(12, 45, 60, .7); }
+.history-item span { min-width: 0; }
+.history-item b { display: block; overflow: hidden; color: #d8f4ff; font: 600 11px Inter, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.history-item small { display: block; margin-top: 6px; color: var(--muted); font: 8px var(--mono); letter-spacing: .3px; }
+.history-item:disabled { opacity: .5; cursor: wait; }
+
+
+.password-fallback { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.password-fallback summary { color: var(--muted); font: 9px var(--mono); letter-spacing: .5px; cursor: pointer; }
+.password-fallback[open] summary { margin-bottom: 10px; color: var(--cyan); }

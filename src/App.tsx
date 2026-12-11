@@ -35,6 +35,8 @@ const modules = [
 ] as const
 
 type Message = { role: 'user' | 'assistant'; content: string }
+type PersonalMemory = { id: string; title: string; content: string; category: string; createdAt: string; updatedAt: string }
+type SavedConversation = { id: string; title: string | null; createdAt: string; updatedAt: string; messageCount?: number }
 type User = { id: string; email: string; nickname?: string | null; createdAt?: string }
 type ApiStatus = 'checking' | 'connected' | 'key-missing' | 'offline'
 type AgentActivity = { id: string; name: string; specialty: string; status: 'queued' | 'working' | 'completed' | 'failed' | 'ready'; error?: string }
@@ -121,24 +123,32 @@ function HologramCore({ compact = false, state = 'idle' }: { compact?: boolean; 
 }
 
 function AuthScreen({
-  authMode,
-  setAuthMode,
   email,
   setEmail,
   password,
   setPassword,
   authError,
   authSending,
+  pairingCode,
+  setPairingCode,
+  handleLocalPair,
+  devicePairingCode,
+  setDevicePairingCode,
+  handleDevicePair,
   handleAuth,
 }: {
-  authMode: 'login' | 'register'
-  setAuthMode: (mode: 'login' | 'register') => void
   email: string
   setEmail: (value: string) => void
   password: string
   setPassword: (value: string) => void
   authError: string
   authSending: boolean
+  pairingCode: string
+  setPairingCode: (value: string) => void
+  handleLocalPair: (event: FormEvent<HTMLFormElement>) => void
+  devicePairingCode: string
+  setDevicePairingCode: (value: string) => void
+  handleDevicePair: (event: FormEvent<HTMLFormElement>) => void
   handleAuth: (event: FormEvent<HTMLFormElement>) => void
 }) {
   return (
@@ -168,9 +178,27 @@ function AuthScreen({
             <span className="console-code">SYS.AUTH // 01</span>
           </div>
           <div className="auth-mini-core"><HologramCore compact /></div>
-          <h2>{authMode === 'login' ? 'Welcome back' : 'Initialize your account'}</h2>
-          <p className="auth-subtitle">{authMode === 'login' ? 'Authenticate to enter your personal workspace.' : 'Create a secure access profile for FRIDAY.'}</p>
+          <h2>Connect FRIDAY</h2>
+          <p className="auth-subtitle">Pair your private owner device once. FRIDAY will greet you automatically on future visits.</p>
 
+          <form onSubmit={handleLocalPair} className="auth-form local-pair-form">
+            <label htmlFor="pairing-code">PAIR THIS LAPTOP · ONE-TIME CODE</label>
+            <input id="pairing-code" type="text" autoComplete="off" placeholder="Paste the code generated on this laptop" value={pairingCode} onChange={(event) => setPairingCode(event.target.value)} maxLength={50} required />
+            <button className="auth-submit" type="submit" disabled={authSending}><span>{authSending ? "PAIRING…" : "PAIR THIS LAPTOP"}</span><ChevronRight size={17} /></button>
+            <p className="auth-subtitle">On this laptop, run <code>npm run owner:pair</code> in the FRIDAY project folder. The code expires in five minutes and works once.</p>
+          </form>
+          <div className="auth-console-foot"><LockKeyhole size={14} /> LOCAL-ONLY OWNER PAIRING · ONE-TIME CODE</div>
+
+          <form onSubmit={handleDevicePair} className="auth-form local-pair-form">
+            <label htmlFor="device-pairing-code">PAIR YOUR PHONE OR TABLET</label>
+            <input id="device-pairing-code" type="text" autoComplete="off" placeholder="Enter the one-time device code" value={devicePairingCode} onChange={(event) => setDevicePairingCode(event.target.value)} maxLength={50} required />
+            <button className="auth-submit" type="submit" disabled={authSending}><span>{authSending ? "PAIRING…" : "PAIR THIS DEVICE"}</span><ChevronRight size={17} /></button>
+            <p className="auth-subtitle">Generate the code from your already approved FRIDAY laptop session. Use it only over your private VPN.</p>
+          </form>
+
+          {authError && <p className="auth-error" role="alert">{authError}</p>}
+          <details className="password-fallback">
+            <summary>Use existing account password instead</summary>
           <form onSubmit={handleAuth} className="auth-form">
             <label htmlFor="auth-email">EMAIL ADDRESS</label>
             <input
@@ -187,7 +215,7 @@ function AuthScreen({
             <input
               id="auth-password"
               type="password"
-              autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+              autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -195,20 +223,13 @@ function AuthScreen({
               maxLength={128}
               required
             />
-            {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button className="auth-submit" type="submit" disabled={authSending}>
-              <span>{authSending ? 'AUTHENTICATING…' : authMode === 'login' ? 'ENTER FRIDAY' : 'CREATE ACCESS'}</span>
+              <span>{authSending ? 'AUTHENTICATING…' : 'ENTER FRIDAY'}</span>
               <ChevronRight size={17} />
             </button>
           </form>
-
-          <p className="auth-switch">
-            {authMode === 'login' ? "New to FRIDAY?" : 'Already have access?'}{' '}
-            <button type="button" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
-              {authMode === 'login' ? 'Create account' : 'Sign in'}
-            </button>
-          </p>
-          <div className="auth-console-foot"><LockKeyhole size={14} /> ENCRYPTED SESSION · ARGON2 PASSWORD PROTECTION</div>
+          </details>
+          <div className="auth-console-foot"><LockKeyhole size={14} /> OWNER-ONLY SESSION · ARGON2 PASSWORD FALLBACK</div>
         </section>
       </main>
       <footer className="auth-footer"><span>FRIDAY INTELLIGENCE</span><span>DESIGNED FOR YOUR NEXT MOVE</span><span>V. 0.1</span></footer>
@@ -219,19 +240,38 @@ function AuthScreen({
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
   const [authSending, setAuthSending] = useState(false)
+  const [pairingCode, setPairingCode] = useState('')
   const [nicknameDraft, setNicknameDraft] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
+  const [memories, setMemories] = useState<PersonalMemory[]>([])
+  const [memoryTitle, setMemoryTitle] = useState('')
+  const [memoryContent, setMemoryContent] = useState('')
+  const [memoryCategory, setMemoryCategory] = useState('general')
+  const [memoryStatus, setMemoryStatus] = useState('')
+  const [memorySaving, setMemorySaving] = useState(false)
+  const [feedbackRating, setFeedbackRating] = useState(5)
+  const [feedbackComment, setFeedbackComment] = useState('')
+  const [feedbackStatus, setFeedbackStatus] = useState('')
+  const [feedbackSaving, setFeedbackSaving] = useState(false)
+  const [deviceName, setDeviceName] = useState('My phone')
+  const [deviceCode, setDeviceCode] = useState('')
+  const [deviceStatus, setDeviceStatus] = useState('')
+  const [devices, setDevices] = useState<Array<{ id: string; name: string; createdAt: string; lastSeenAt: string | null; revokedAt: string | null }>>([])
+  const [deviceSaving, setDeviceSaving] = useState(false)
+  const [devicePairingCode, setDevicePairingCode] = useState('')
 
   const [tasks, setTasks] = useState(['Review today’s priorities', 'Plan one photography post'])
   const [draft, setDraft] = useState('')
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
+  const [conversationId, setConversationId] = useState<string | null>(null)
+  const [lastAssistantMessageId, setLastAssistantMessageId] = useState<string | null>(null)
+  const [conversationHistory, setConversationHistory] = useState<SavedConversation[]>([])
   const [chatNotice, setChatNotice] = useState('')
   const [greetingText, setGreetingText] = useState('')
   const [greetingNeedsTap, setGreetingNeedsTap] = useState(false)
@@ -242,6 +282,8 @@ export default function App() {
   const wakeWordEnabledRef = useRef(false)
   const wakeWordPausedRef = useRef(false)
   const wakeCommandPendingRef = useRef(false)
+  const conversationModeRef = useRef(false)
+  const conversationTimeoutRef = useRef<number | null>(null)
   const refreshGreetingAttemptedRef = useRef(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechSupported, setSpeechSupported] = useState(false)
@@ -258,6 +300,63 @@ export default function App() {
   useEffect(() => {
     setNicknameDraft(user?.nickname || '')
   }, [user?.id, user?.nickname])
+
+  useEffect(() => {
+    let active = true
+    if (!user) { setMemories([]); return () => { active = false } }
+    fetch('/api/memories', { credentials: 'include' })
+      .then(async (response) => { if (!response.ok) throw new Error('Unable to load saved memories.'); return response.json() })
+      .then((data) => { if (active) setMemories(Array.isArray(data.memories) ? data.memories : []) })
+      .catch((error) => { if (active) setMemoryStatus(error instanceof Error ? error.message : 'Memory is unavailable.') })
+    return () => { active = false }
+  }, [user?.id])
+
+  useEffect(() => {
+    let active = true
+    if (!user) { setDevices([]); return () => { active = false } }
+    fetch('/api/auth/devices', { credentials: 'include' })
+      .then(async (response) => { if (!response.ok) throw new Error('Unable to load approved devices.'); return response.json() })
+      .then((data) => { if (active) setDevices(Array.isArray(data.devices) ? data.devices : []) })
+      .catch((error) => { if (active) setDeviceStatus(error instanceof Error ? error.message : 'Device list is unavailable.') })
+    return () => { active = false }
+  }, [user?.id])
+
+  // Restore the most recently updated conversation for this authenticated owner.
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      setConversationId(null)
+      return () => { active = false }
+    }
+    async function restoreConversation() {
+      try {
+        const listResponse = await fetch('/api/conversations?limit=30', { credentials: 'include' })
+        if (!listResponse.ok) throw new Error('Unable to load conversation history.')
+        const listData = await listResponse.json()
+        if (active) setConversationHistory(Array.isArray(listData.conversations) ? listData.conversations : [])
+        const latest = listData.conversations?.[0]
+        if (latest?.id) {
+          const historyResponse = await fetch('/api/conversations/' + latest.id + '/messages?limit=200', { credentials: 'include' })
+          if (!historyResponse.ok) throw new Error('Unable to restore the latest conversation.')
+          const historyData = await historyResponse.json()
+          if (!active) return
+          setConversationId(latest.id)
+          setLastAssistantMessageId(historyData.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').slice(-1)[0]?.id || null)
+          setChat(historyData.messages?.length ? historyData.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
+          return
+        }
+        if (!active) return
+        // Create a database row only when the owner sends the first message.
+        setConversationId(null)
+        setLastAssistantMessageId(null)
+        setChat([welcomeMessage])
+      } catch (error) {
+        if (active) setChatNotice(error instanceof Error ? error.message : 'Conversation history is unavailable.')
+      }
+    }
+    void restoreConversation()
+    return () => { active = false }
+  }, [user?.id])
 
   useEffect(() => {
     let active = true
@@ -326,6 +425,20 @@ export default function App() {
     }
   }, [])
 
+  // Automatically arm Hey FRIDAY listening whenever an authenticated owner opens the dashboard.
+  // Browsers may still require a one-time microphone permission/activation before speech recognition starts.
+  useEffect(() => {
+    if (!user || !speechSupported) return
+
+    wakeWordEnabledRef.current = true
+    wakeWordPausedRef.current = false
+    setWakeWordEnabled(true)
+    setVoiceError('FRIDAY is ready. Say “Hey FRIDAY” followed by your request.')
+
+    const timer = window.setTimeout(() => startWakeWordListening(), 700)
+    return () => window.clearTimeout(timer)
+  }, [user?.id, speechSupported])
+
   function stopListening() {
     recognitionRef.current?.stop()
     setIsListening(false)
@@ -369,6 +482,14 @@ export default function App() {
         audioUrlRef.current = ''
         if (wakeWordEnabledRef.current) {
           wakeWordPausedRef.current = false
+          if (conversationTimeoutRef.current !== null) window.clearTimeout(conversationTimeoutRef.current)
+          if (conversationModeRef.current) {
+            conversationTimeoutRef.current = window.setTimeout(() => {
+              conversationModeRef.current = false
+              conversationTimeoutRef.current = null
+              recognitionRef.current?.stop()
+            }, 45000)
+          }
           window.setTimeout(() => startWakeWordListening(), 450)
         }
       }
@@ -468,6 +589,7 @@ export default function App() {
     }
 
     const recognition = new Recognition()
+    let handledResult = false
     recognition.lang = voiceLanguage
     recognition.continuous = true
     recognition.interimResults = false
@@ -477,8 +599,7 @@ export default function App() {
       setVoiceError('')
     }
     recognition.onresult = (event) => {
-      // In continuous mode, browsers retain earlier results in event.results.
-      // Process only the newly reported results to avoid replaying old wake phrases.
+      if (handledResult || sending || isSpeaking) return
       const finalText = Array.from(event.results)
         .slice(event.resultIndex ?? 0)
         .filter((result) => result[0]?.isFinal !== false)
@@ -487,35 +608,31 @@ export default function App() {
         .trim()
       if (!finalText) return
 
-      // Accept both "Hey FRIDAY" and a direct greeting such as "Good morning, FRIDAY".
-      // Telugu speech recognition may render the name as "ఫ్రైడే".
       const wakePattern = /\b(?:hey\s+)?friday\b|ఫ్రైడే/i
       const wakeMatch = wakePattern.test(finalText)
-      if (!wakeCommandPendingRef.current && !wakeMatch) return
+      if (!conversationModeRef.current && !wakeCommandPendingRef.current && !wakeMatch) return
 
-      const command = wakeCommandPendingRef.current
-        ? finalText
-        : finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!:.\s-]*/i, '').trim()
+      const command = conversationModeRef.current || wakeCommandPendingRef.current
+        ? finalText.replace(/^\s*(?:hey\s+)?friday\b[,!:.s-]*/i, '').trim() || finalText
+        : finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!:.s-]*/i, '').trim()
 
-      if (!command) {
-        // A wake phrase or greeting should receive a real visible and spoken acknowledgement.
-        wakeCommandPendingRef.current = false
-        setWakeCommandPending(false)
-        wakeWordPausedRef.current = true
-        recognition.stop()
-        setIsListening(false)
-        const operator = user ? getOperatorName(user) : 'Operator'
-        const acknowledgement = "I'm here, " + operator + ". Good to hear from you. What would you like to work on?"
-        setChat((current) => [...current, { role: 'user', content: finalText }, { role: 'assistant', content: acknowledgement }])
-        setVoiceError('')
-        speakReply(acknowledgement)
-        return
-      }
+      handledResult = true
       wakeCommandPendingRef.current = false
       setWakeCommandPending(false)
       wakeWordPausedRef.current = true
       recognition.stop()
       setIsListening(false)
+
+      if (!conversationModeRef.current) conversationModeRef.current = true
+      if (!command || (wakeMatch && command.toLowerCase() === finalText.toLowerCase())) {
+        const operator = user ? getOperatorName(user) : 'Operator'
+        const acknowledgement = "I'm here, " + operator + ". I'm listening. Go ahead."
+        setChat((current) => [...current, { role: 'user', content: finalText }, { role: 'assistant', content: acknowledgement }])
+        setVoiceError('')
+        void speakReply(acknowledgement)
+        return
+      }
+
       setInput(command)
       void submitMessage(command, true)
     }
@@ -569,12 +686,32 @@ export default function App() {
     wakeWordEnabledRef.current = false
     wakeWordPausedRef.current = false
     wakeCommandPendingRef.current = false
+    conversationModeRef.current = false
+    if (conversationTimeoutRef.current !== null) window.clearTimeout(conversationTimeoutRef.current)
+    conversationTimeoutRef.current = null
     setWakeCommandPending(false)
     setWakeWordEnabled(false)
     recognitionRef.current?.stop()
     recognitionRef.current = null
     setIsListening(false)
     setVoiceError('Wake-word listening is paused.')
+  }
+
+  async function handleDevicePair(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (authSending || !devicePairingCode.trim()) return
+    setAuthError(''); setAuthSending(true)
+    try {
+      const response = await fetch('/api/auth/device-pair', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: devicePairingCode.trim() }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to pair this device.')
+      setUser(data.user)
+      const greeting = createGreeting(data.user)
+      setGreetingText(greeting); setGreetingNeedsTap(true); setDevicePairingCode(''); setAuthError('')
+      setChat([{ role: 'assistant', content: greeting }]); setChatNotice('')
+      speakReply(greeting)
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Unable to pair this device.') }
+    finally { setAuthSending(false) }
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -584,7 +721,7 @@ export default function App() {
     setAuthSending(true)
 
     try {
-      const response = await fetch(`/api/auth/${authMode === 'login' ? 'login' : 'register'}`, {
+      const response = await fetch('/api/auth/login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -608,6 +745,23 @@ export default function App() {
     } finally {
       setAuthSending(false)
     }
+  }
+
+  async function handleLocalPair(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (authSending || !pairingCode.trim()) return
+    setAuthError(''); setAuthSending(true)
+    try {
+      const response = await fetch('/api/auth/local-pair', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: pairingCode.trim() }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to pair this laptop.')
+      setUser(data.user)
+      const greeting = createGreeting(data.user)
+      setGreetingText(greeting); setGreetingNeedsTap(true); setPairingCode(''); setAuthError('')
+      setChat([{ role: 'assistant', content: greeting }]); setChatNotice('')
+      speakReply(greeting)
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Unable to pair this laptop.') }
+    finally { setAuthSending(false) }
   }
 
   async function saveOperatorProfile(event: FormEvent<HTMLFormElement>) {
@@ -649,23 +803,138 @@ export default function App() {
       setChatNotice('')
       setInput('')
       setPassword('')
-      setAuthMode('login')
       setAuthError('')
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Logout failed.')
     }
   }
 
+  async function refreshConversationHistory() {
+    try {
+      const response = await fetch('/api/conversations?limit=30', { credentials: 'include' })
+      if (response.ok) { const data = await response.json(); setConversationHistory(Array.isArray(data.conversations) ? data.conversations : []) }
+    } catch { /* History refresh is best-effort; the saved message remains authoritative. */ }
+  }
+
+  async function loadConversation(id: string) {
+    if (sending || !user) return
+    try {
+      const response = await fetch('/api/conversations/' + id + '/messages?limit=200', { credentials: 'include' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to load this conversation.')
+      setConversationId(id)
+      setLastAssistantMessageId(data.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').slice(-1)[0]?.id || null)
+      setChat(data.messages?.length ? data.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
+      setChatNotice('Saved conversation restored.')
+      setActiveSection('chat')
+      document.getElementById('chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch (error) { setChatNotice(error instanceof Error ? error.message : 'Unable to load conversation.') }
+  }
+
+  async function saveMemory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!memoryTitle.trim() || !memoryContent.trim() || memorySaving) return
+    setMemorySaving(true)
+    setMemoryStatus('')
+    try {
+      const response = await fetch('/api/memories', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: memoryTitle, content: memoryContent, category: memoryCategory }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to save memory.')
+      setMemories((current) => [data.memory, ...current])
+      setMemoryTitle(''); setMemoryContent(''); setMemoryCategory('general')
+      setMemoryStatus('Memory saved. FRIDAY will not create memories automatically.')
+    } catch (error) { setMemoryStatus(error instanceof Error ? error.message : 'Unable to save memory.') }
+    finally { setMemorySaving(false) }
+  }
+
+  async function deleteMemory(id: string) {
+    if (!window.confirm('Delete this saved memory? This cannot be undone.')) return
+    try {
+      const response = await fetch('/api/memories/' + id, { method: 'DELETE', credentials: 'include' })
+      if (!response.ok) throw new Error('Unable to delete memory.')
+      setMemories((current) => current.filter((memory) => memory.id !== id))
+      setMemoryStatus('Memory deleted.')
+    } catch (error) { setMemoryStatus(error instanceof Error ? error.message : 'Unable to delete memory.') }
+  }
+
+  async function editMemory(memory: PersonalMemory) {
+    const title = window.prompt('Edit memory title:', memory.title)
+    if (title === null) return
+    const content = window.prompt('Edit saved memory:', memory.content)
+    if (content === null) return
+    try {
+      const response = await fetch('/api/memories/' + memory.id, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, content }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to update memory.')
+      setMemories((current) => current.map((item) => item.id === memory.id ? data.memory : item))
+      setMemoryStatus('Memory updated.')
+    } catch (error) { setMemoryStatus(error instanceof Error ? error.message : 'Unable to update memory.') }
+  }
+
+  async function submitFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (feedbackSaving) return
+    setFeedbackSaving(true); setFeedbackStatus('')
+    try {
+      const response = await fetch('/api/feedback', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: feedbackRating, comment: feedbackComment, ...(conversationId ? { conversationId } : {}), ...(lastAssistantMessageId ? { messageId: lastAssistantMessageId } : {}) }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to submit feedback.')
+      setFeedbackComment(''); setFeedbackStatus('Thank you. Your feedback has been saved privately.')
+    } catch (error) { setFeedbackStatus(error instanceof Error ? error.message : 'Unable to submit feedback.') }
+    finally { setFeedbackSaving(false) }
+  }
+
+  async function createDeviceCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (deviceSaving || !deviceName.trim()) return
+    setDeviceSaving(true); setDeviceStatus(''); setDeviceCode('')
+    try {
+      const response = await fetch('/api/auth/device-codes', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: deviceName }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to create a device code.')
+      setDeviceCode(data.code)
+      setDeviceStatus('Code created. It expires in five minutes and can be used once. Keep it private.')
+    } catch (error) { setDeviceStatus(error instanceof Error ? error.message : 'Unable to create device code.') }
+    finally { setDeviceSaving(false) }
+  }
+
+  async function revokeDevice(id: string) {
+    if (!window.confirm('Revoke this device now? Its FRIDAY sessions will stop working.')) return
+    try {
+      const response = await fetch('/api/auth/devices/' + id, { method: 'DELETE', credentials: 'include' })
+      if (!response.ok) throw new Error('Unable to revoke this device.')
+      setDevices((current) => current.map((device) => device.id === id ? { ...device, revokedAt: new Date().toISOString() } : device))
+      setDeviceStatus('Device revoked. Its sessions are no longer valid.')
+    } catch (error) { setDeviceStatus(error instanceof Error ? error.message : 'Unable to revoke device.') }
+  }
+
   async function submitMessage(rawContent: string, speakResponse = false) {
     const content = rawContent.trim()
     if (!content || sending || !user) return
+    setSending(true)
+
+    let activeConversationId = conversationId
+    let historyWarning = ''
+    setLastAssistantMessageId(null)
+    try {
+      if (!activeConversationId) {
+        const createResponse = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+        if (!createResponse.ok) throw new Error('Unable to create a saved conversation.')
+        const createData = await createResponse.json()
+        activeConversationId = createData.conversation.id
+        setConversationId(activeConversationId)
+      }
+      const saveUserResponse = await fetch('/api/conversations/' + activeConversationId + '/messages', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'user', content }) })
+      if (!saveUserResponse.ok) throw new Error('Unable to save your message.')
+    } catch (error) {
+      historyWarning = error instanceof Error ? error.message : 'Conversation history could not be saved.'
+    }
 
     const nextMessages: Message[] = [...chat, { role: 'user', content }]
     setChat(nextMessages)
     setChatNotice('')
     setVoiceError('')
     setInput('')
-    setSending(true)
 
     const conversation = nextMessages
       .filter((message, index) => !(index === 0 && message === welcomeMessage))
@@ -682,15 +951,20 @@ export default function App() {
 
       if (response.status === 401) {
         setUser(null)
-        setAuthMode('login')
         setAuthError('Your session has expired. Please log in again.')
         return
       }
       if (!response.ok) throw new Error(data.error || 'FRIDAY could not respond. Please try again.')
 
       setChat((current) => [...current, { role: 'assistant', content: data.reply }])
+      if (activeConversationId) {
+        const saveAssistantResponse = await fetch('/api/conversations/' + activeConversationId + '/messages', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'assistant', content: data.reply }) })
+        if (!saveAssistantResponse.ok) historyWarning = 'FRIDAY replied, but the response could not be saved to history.'
+        else { const savedReply = await saveAssistantResponse.json(); setLastAssistantMessageId(savedReply.message?.id || null) }
+      }
       setAgentActivity(Array.isArray(data.agents) ? data.agents : [])
-      setChatNotice('')
+      setChatNotice(historyWarning)
+      void refreshConversationHistory()
       if (speakResponse && typeof data.reply === 'string') speakReply(data.reply)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not reach FRIDAY backend.'
@@ -709,14 +983,26 @@ export default function App() {
     void submitMessage(input)
   }
 
-  function clearConversation() {
-    if (sending) return
+  async function clearConversation() {
+    if (sending || !user) return
     stopListening()
     stopSpeaking()
     setVoiceError('')
     setChat([])
     setAgentActivity([])
-    setChatNotice('Conversation cleared. I’m ready for a fresh start. What would you like to work on?')
+    setConversationId(null)
+    setLastAssistantMessageId(null)
+    setChatNotice('Starting a new conversation…')
+    try {
+      const response = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      if (!response.ok) throw new Error('Unable to start a new conversation.')
+      const data = await response.json()
+      setConversationId(data.conversation.id)
+      void refreshConversationHistory()
+      setChatNotice('New conversation ready. Earlier conversations remain saved in your private history.')
+    } catch (error) {
+      setChatNotice(error instanceof Error ? error.message : 'Unable to start a new conversation.')
+    }
   }
 
   const statusText = apiStatus === 'checking'
@@ -741,14 +1027,18 @@ export default function App() {
   if (!user) {
     return (
       <AuthScreen
-        authMode={authMode}
-        setAuthMode={setAuthMode}
         email={email}
         setEmail={setEmail}
         password={password}
         setPassword={setPassword}
         authError={authError}
         authSending={authSending}
+        pairingCode={pairingCode}
+        setPairingCode={setPairingCode}
+        handleLocalPair={handleLocalPair}
+        devicePairingCode={devicePairingCode}
+        setDevicePairingCode={setDevicePairingCode}
+        handleDevicePair={handleDevicePair}
         handleAuth={handleAuth}
       />
     )
@@ -765,6 +1055,9 @@ export default function App() {
         <a className={activeSection === 'tasks' ? 'side-link active' : 'side-link'} href="#tasks" onClick={() => setActiveSection('tasks')}><Activity size={17} /> Tasks <span>02</span></a>
         <a className={activeSection === 'modules' ? 'side-link active' : 'side-link'} href="#modules" onClick={() => setActiveSection('modules')}><Cpu size={17} /> Skill modules <span>03</span></a>
         <a className={activeSection === 'chat' ? 'side-link active' : 'side-link'} href="#chat" onClick={() => setActiveSection('chat')}><AudioLines size={17} /> Interface <span>04</span></a>
+        <a className={activeSection === 'memory' ? 'side-link active' : 'side-link'} href="#memory" onClick={() => setActiveSection('memory')}><BrainCircuit size={17} /> Memory <span>05</span></a>
+        <a className={activeSection === 'history' ? 'side-link active' : 'side-link'} href="#history" onClick={() => setActiveSection('history')}><Clock3 size={17} /> Archive <span>06</span></a>
+        <a className={activeSection === 'devices' ? 'side-link active' : 'side-link'} href="#devices" onClick={() => setActiveSection('devices')}><ShieldCheck size={17} /> Devices <span>07</span></a>
         <div className="sidebar-system">
           <div className="system-orbit"><Orbit size={22} /></div>
           <span className="side-label">CORE STATUS</span>
@@ -908,6 +1201,58 @@ export default function App() {
             <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY FRIDAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY FRIDAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY FRIDAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT CAN BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
           </article>
+        </section>
+
+        <section className="workspace-grid memory-feedback-grid">
+          <article className="hud-panel" id="memory">
+            <div className="panel-heading"><div><span className="section-code">OPERATOR CONTROL / 05</span><h2>Saved memory</h2></div><span className="panel-count">{memories.length} / 100</span></div>
+            <p className="voice-privacy-note">Only save details you explicitly choose. FRIDAY does not automatically create memories. Saved items may be sent to your selected AI provider during chats to personalize replies. You can edit or delete them at any time.</p>
+            <form className="memory-entry" onSubmit={saveMemory}>
+              <input value={memoryTitle} onChange={(event) => setMemoryTitle(event.target.value)} placeholder="Memory title" maxLength={120} required />
+              <select value={memoryCategory} onChange={(event) => setMemoryCategory(event.target.value)} aria-label="Memory category"><option value="general">General</option><option value="work">Work</option><option value="preferences">Preferences</option><option value="goals">Goals</option><option value="creative">Creative</option></select>
+              <textarea value={memoryContent} onChange={(event) => setMemoryContent(event.target.value)} placeholder="What would you like FRIDAY to remember?" maxLength={2000} rows={3} required />
+              <button className="new-chat" type="submit" disabled={memorySaving || !memoryTitle.trim() || !memoryContent.trim()}>{memorySaving ? 'SAVING…' : 'SAVE MEMORY'}</button>
+            </form>
+            {memoryStatus && <p className="voice-feedback" role="status">{memoryStatus}</p>}
+            <div className="memory-list">
+              {memories.length === 0 ? <p className="voice-privacy-note">No saved memories yet.</p> : memories.map((memory) => <article className="memory-item" key={memory.id}><div><b>{memory.title}</b><small>{memory.category.toUpperCase()}</small><p>{memory.content}</p></div><div className="memory-actions"><button className="new-chat" type="button" onClick={() => void editMemory(memory)}>EDIT</button><button className="new-chat" type="button" onClick={() => void deleteMemory(memory.id)}>DELETE</button></div></article>)}
+            </div>
+          </article>
+          <article className="hud-panel" id="feedback">
+            <div className="panel-heading"><div><span className="section-code">QUALITY SIGNAL / 06</span><h2>Response feedback</h2></div></div>
+            <p className="voice-privacy-note">Help improve FRIDAY by rating a response. Feedback is stored privately with your account and is not used to automatically create memories.</p>
+            <form className="feedback-entry" onSubmit={submitFeedback}>
+              <label htmlFor="feedback-rating">How helpful was FRIDAY's latest response?</label>
+              <select id="feedback-rating" value={feedbackRating} onChange={(event) => setFeedbackRating(Number(event.target.value))}><option value={5}>5 — Very helpful</option><option value={4}>4 — Helpful</option><option value={3}>3 — Okay</option><option value={2}>2 — Not helpful</option><option value={1}>1 — Poor</option></select>
+              <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} placeholder="Optional: tell FRIDAY what could be better…" maxLength={1000} rows={4} />
+              <button className="new-chat" type="submit" disabled={feedbackSaving}>{feedbackSaving ? 'SENDING…' : 'SUBMIT FEEDBACK'}</button>
+            </form>
+            {feedbackStatus && <p className="voice-feedback" role="status">{feedbackStatus}</p>}
+          </article>
+        </section>
+
+        <section className="hud-section" id="devices">
+          <article className="hud-panel device-panel">
+            <div className="panel-heading"><div><span className="section-code">SECURE ACCESS / 07</span><h2>Approved devices</h2></div><span className="panel-count">{devices.filter((device) => !device.revokedAt).length} ACTIVE</span></div>
+            <p className="voice-privacy-note">Create a short-lived code from this approved laptop, then enter it on your own phone while both devices are connected to your private VPN. The code is single-use and expires after five minutes. Never share it.</p>
+            <form className="device-entry" onSubmit={createDeviceCode}>
+              <input value={deviceName} onChange={(event) => setDeviceName(event.target.value)} placeholder="Device name, e.g. My Android phone" maxLength={80} required />
+              <button className="new-chat" type="submit" disabled={deviceSaving}>{deviceSaving ? 'CREATING…' : 'GENERATE PHONE PAIRING CODE'}</button>
+            </form>
+            {deviceCode && <div className="device-code"><span>ONE-TIME CODE · EXPIRES IN 5 MINUTES</span><code>{deviceCode}</code><small>Enter this code on the phone's FRIDAY pairing screen. Do not send it in chat.</small></div>}
+            {deviceStatus && <p className="voice-feedback" role="status">{deviceStatus}</p>}
+            <div className="device-list">
+              {devices.length === 0 ? <p className="voice-privacy-note">No mobile devices have been paired yet.</p> : devices.map((device) => <article className="device-item" key={device.id}><div><b>{device.name}</b><small>{device.revokedAt ? 'REVOKED' : 'APPROVED'} · Added {new Date(device.createdAt).toLocaleDateString()}</small></div>{!device.revokedAt && <button className="new-chat" type="button" onClick={() => void revokeDevice(device.id)}>REVOKE</button>}</article>)}
+            </div>
+            <p className="voice-privacy-note">Mobile access is not available over ordinary Wi-Fi or the public internet. First configure Tailscale on the laptop and phone, then expose the local preview through Tailscale Serve with HTTPS. Do not change the backend bind address to 0.0.0.0.</p>
+          </article>
+        </section>
+
+        <section className="hud-section" id="history">
+          <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">PRIVATE ARCHIVE / 08</span><h2>Saved conversations</h2><p>Return to earlier conversations stored in your private database.</p></div><span className="section-side-note">{conversationHistory.length} RECENT</span></div>
+          <div className="conversation-history-list">
+            {conversationHistory.length === 0 ? <p className="voice-privacy-note">Your saved conversations will appear here after your first message.</p> : conversationHistory.map((item) => <button className={conversationId === item.id ? 'history-item active' : 'history-item'} type="button" key={item.id} onClick={() => void loadConversation(item.id)} disabled={sending}><span><b>{item.title || 'New conversation'}</b><small>{item.messageCount ?? 0} messages · {new Date(item.updatedAt).toLocaleString()}</small></span><ChevronRight size={16} /></button>)}
+          </div>
         </section>
 
         <footer className="hud-footer"><span><ShieldCheck size={14} /> PRIVATE OPERATOR WORKSPACE</span><span>FRIDAY INTELLIGENCE SYSTEMS <i /> BUILD 0.1</span><span>DESIGNED TO WORK WITH YOU</span></footer>

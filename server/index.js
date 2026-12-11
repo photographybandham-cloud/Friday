@@ -1,12 +1,15 @@
-
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { config } from './config.js'
+import { prisma } from './db.js'
 import { coordinateAgents } from './agents/orchestrator.js'
 import authRoutes from './auth-routes.js'
+import conversationRoutes from './conversation-routes.js'
+import memoryRoutes from './memory-routes.js'
+import feedbackRoutes from './feedback-routes.js'
 import { requireAuth } from './middleware.js'
 import { requireAllowedOrigin } from './origin-guard.js'
 import { isPiperConfigured, synthesizeSpeech } from './tts.js'
@@ -58,6 +61,9 @@ app.get('/api/health', (_request, response) => {
 
 // Authentication endpoints.
 app.use('/api/auth', authRoutes)
+app.use('/api/conversations', conversationRoutes)
+app.use('/api/memories', memoryRoutes)
+app.use('/api/feedback', feedbackRoutes)
 
 const messageSchema = z.object({
   messages: z.array(z.object({
@@ -83,7 +89,14 @@ app.post('/api/chat', requireAuth, async (request, response) => {
   }
 
   try {
-    const result = await coordinateAgents(parsed.data.messages)
+    const savedMemories = await prisma.personalMemory.findMany({
+      where: { userId: request.user.id },
+      orderBy: { updatedAt: 'desc' },
+      take: 20,
+      select: { title: true, content: true, category: true },
+    })
+    const memoryContext = savedMemories.map((memory) => `[${memory.category}] ${memory.title}: ${memory.content}`).join('\n')
+    const result = await coordinateAgents(parsed.data.messages, memoryContext)
 
     return response.json({
       reply: result.reply,
@@ -170,8 +183,8 @@ app.use((error, _request, response, _next) => {
   })
 })
 
-app.listen(config.port, () => {
-  console.log(`FRIDAY API listening on http://localhost:${config.port}`)
+app.listen(config.port, config.host, () => {
+  console.log(`FRIDAY API listening on http://${config.host}:${config.port}`)
 
   console.log(
     `Provider: ${config.provider}; API key configured: ${
