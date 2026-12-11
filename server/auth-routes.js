@@ -162,48 +162,6 @@ router.delete('/devices/:deviceId', requireAuth, async (request, response) => {
   }
 })
 
-router.post('/register', async (request, response) => {
-  const parsed = credentialsSchema.safeParse(request.body)
-
-  if (!parsed.success) {
-    return response.status(400).json({
-      error: 'Enter a valid email and a password between 12 and 128 characters.',
-    })
-  }
-
-  try {
-    const passwordHash = await hashPassword(parsed.data.password)
-
-    const user = await prisma.user.create({
-      data: {
-        email: parsed.data.email,
-        passwordHash,
-      },
-    })
-
-    const { token } = await createSession(user.id)
-    setSessionCookie(response, token, request)
-
-    return response.status(201).json({
-      user: safeUser(user),
-    })
-  } catch (error) {
-    if (error?.code === 'P2002') {
-      return response.status(409).json({
-        error: 'An account with this email already exists.',
-      })
-    }
-
-    console.error('[FRIDAY registration error]', {
-      code: error?.code || 'unknown',
-    })
-
-    return response.status(500).json({
-      error: 'Unable to create your account. Please try again.',
-    })
-  }
-})
-
 router.post('/login', async (request, response) => {
   const parsed = credentialsSchema.safeParse(request.body)
 
