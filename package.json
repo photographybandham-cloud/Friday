@@ -10,7 +10,8 @@
     "dev:server": "node --watch server/index.js",
     "start:server": "node server/index.js",
     "test": "node --test",
-    "diagnose:gemini": "node scripts/diagnose-gemini.js"
+    "diagnose:gemini": "node scripts/diagnose-gemini.js",
+    "owner:pair": "node scripts/create-local-pairing-code.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
