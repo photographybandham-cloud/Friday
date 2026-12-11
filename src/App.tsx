@@ -260,6 +260,42 @@ export default function App() {
     setNicknameDraft(user?.nickname || '')
   }, [user?.id, user?.nickname])
 
+  // Restore the most recently updated conversation for this authenticated owner.
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      setConversationId(null)
+      return () => { active = false }
+    }
+    async function restoreConversation() {
+      try {
+        const listResponse = await fetch('/api/conversations?limit=1', { credentials: 'include' })
+        if (!listResponse.ok) throw new Error('Unable to load conversation history.')
+        const listData = await listResponse.json()
+        const latest = listData.conversations?.[0]
+        if (latest?.id) {
+          const historyResponse = await fetch('/api/conversations/' + latest.id + '/messages?limit=200', { credentials: 'include' })
+          if (!historyResponse.ok) throw new Error('Unable to restore the latest conversation.')
+          const historyData = await historyResponse.json()
+          if (!active) return
+          setConversationId(latest.id)
+          setChat(historyData.messages?.length ? historyData.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
+          return
+        }
+        const createResponse = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+        if (!createResponse.ok) throw new Error('Unable to start conversation history.')
+        const createData = await createResponse.json()
+        if (!active) return
+        setConversationId(createData.conversation.id)
+        setChat([welcomeMessage])
+      } catch (error) {
+        if (active) setChatNotice(error instanceof Error ? error.message : 'Conversation history is unavailable.')
+      }
+    }
+    void restoreConversation()
+    return () => { active = false }
+  }, [user?.id])
+
   useEffect(() => {
     let active = true
 
