@@ -697,6 +697,22 @@ export default function App() {
     const content = rawContent.trim()
     if (!content || sending || !user) return
 
+    let activeConversationId = conversationId
+    let historyWarning = ''
+    try {
+      if (!activeConversationId) {
+        const createResponse = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+        if (!createResponse.ok) throw new Error('Unable to create a saved conversation.')
+        const createData = await createResponse.json()
+        activeConversationId = createData.conversation.id
+        setConversationId(activeConversationId)
+      }
+      const saveUserResponse = await fetch('/api/conversations/' + activeConversationId + '/messages', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'user', content }) })
+      if (!saveUserResponse.ok) throw new Error('Unable to save your message.')
+    } catch (error) {
+      historyWarning = error instanceof Error ? error.message : 'Conversation history could not be saved.'
+    }
+
     const nextMessages: Message[] = [...chat, { role: 'user', content }]
     setChat(nextMessages)
     setChatNotice('')
