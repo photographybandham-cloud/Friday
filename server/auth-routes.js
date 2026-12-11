@@ -1,5 +1,6 @@
 
 import express from 'express'
+import { randomInt } from 'node:crypto'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import { config } from './config.js'
@@ -102,7 +103,7 @@ router.post('/device-codes', requireAuth, async (request, response) => {
   try {
     const activeDevices = await prisma.device.count({ where: { userId: request.user.id, revokedAt: null } })
     if (activeDevices >= 10) return response.status(409).json({ error: 'Device limit reached. Revoke an old device before pairing another.' })
-    const code = createSessionToken()
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
     const tokenHash = hashSessionToken(code)
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
     // Keep only one pending pairing code per owner; generating a new one invalidates the previous code.
