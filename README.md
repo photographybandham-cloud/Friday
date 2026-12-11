@@ -9,12 +9,13 @@ FRIDAY is a React + TypeScript + Vite workspace with a Node.js API for OpenAI or
 - Specialist agent registry and sequential agent-to-agent handoffs coordinated by FRIDAY
 - Agent command-centre cards showing real final execution statuses
 - Agent architecture and privacy boundaries documented in `docs/agent-architecture.md`
+- Owner-scoped conversation history stored in PostgreSQL and restored on sign-in
 - Local task list (in-memory only)
 - Provider selection through environment variables
 - Optional offline bilingual Piper text-to-speech; speech generation runs on the machine hosting the backend
 
 ## Current limitations
-- Account authentication and secure session handling are implemented; chat and task history remain in the current browser session
+- Account authentication and secure session handling are implemented; tasks remain in the current browser session
 - Operator nickname is stored on the account profile
 - No remote laptop access, email sending, online purchasing, or local-app control
 - Do not enter passwords, bank credentials, API keys, or other sensitive information in chat
@@ -60,6 +61,11 @@ If FRIDAY is deployed to a cloud server later, Piper will run on that server unl
 ## API
 - `GET /api/health` reports the selected provider and whether its key is configured. It never returns the key.
 - `POST /api/chat` accepts 1–20 user/assistant messages, with the last message from the user.
+- `GET /api/conversations?limit=20` lists the authenticated owner's recent conversations.
+- `POST /api/conversations` creates a conversation for the authenticated owner.
+- `GET /api/conversations/:id/messages` loads only that owner's messages.
+- `POST /api/conversations/:id/messages` stores a user or assistant message after verifying conversation ownership.
+- `DELETE /api/conversations/:id` deletes only a conversation owned by the authenticated user.
 - `PATCH /api/auth/profile` updates the authenticated Operator's optional nickname (maximum 40 characters); send a blank nickname to clear it.
 - The backend applies Helmet headers, CORS allowlisting, JSON body limits, rate limiting, and request validation.
 - Provider calls are made server-side. There is no silent provider fallback.
