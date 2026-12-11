@@ -3,7 +3,7 @@ import express from 'express'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import { config } from './config.js'
-import { hashPassword, verifyPassword, hashSessionToken } from './security.js'
+import { hashPassword, verifyPassword, hashSessionToken, createSessionToken } from './security.js'
 import { createSession, revokeSession } from './auth.js'
 import { requireAuth } from './middleware.js'
 
@@ -69,7 +69,7 @@ router.post('/local-pair', async (request, response) => {
   const host = request.headers.host || ''
   const expectedHost = `127.0.0.1:${config.port}`
   const alternateHost = `localhost:${config.port}`
-  if (!isLoopbackAddress(remoteAddress) || !['127.0.0.1', 'localhost', '::1'].includes(config.host) || ![expectedHost, alternateHost].includes(host)) {
+  if (!isLoopbackAddress(remoteAddress) || !['127.0.0.1', 'localhost', '::1'].includes(config.host) || ![expectedHost, alternateHost].includes(host) || !['http://localhost:5173', 'http://127.0.0.1:5173'].includes(request.headers.origin)) {
     return response.status(403).json({ error: 'Local pairing is available only through the laptop-local FRIDAY interface.' })
   }
 
@@ -93,6 +93,68 @@ router.post('/local-pair', async (request, response) => {
   } catch (error) {
     console.error('[FRIDAY local pairing error]', { code: error?.code || 'unknown' })
     return response.status(500).json({ error: 'Unable to pair this local browser. Generate a new code and try again.' })
+  }
+})
+
+const deviceNameSchema = z.object({ name: z.string().trim().min(1).max(80) }).strict()
+
+router.post('/device-codes', requireAuth, async (request, response) => {
+  const parsed = deviceNameSchema.safeParse(request.body)
+  if (!parsed.success) return response.status(400).json({ error: 'Enter a device name up to 80 characters.' })
+  try {
+    const code = createSessionToken()
+    const tokenHash = hashSessionToken(code)
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
+    await prisma.devicePairingCode.deleteMany({ where: { userId: request.user.id, OR: [{ expiresAt: { lte: new Date() } }, { usedAt: { not: null } }] } })
+    await prisma.devicePairingCode.create({ data: { userId: request.user.id, name: parsed.data.name, tokenHash, expiresAt } })
+    return response.status(201).json({ code, expiresAt, message: 'This one-time code expires in five minutes. Enter it only on your own device over your private VPN.' })
+  } catch (error) {
+    console.error('[FRIDAY device code error]', { code: error?.code || 'unknown' })
+    return response.status(500).json({ error: 'Unable to create a device pairing code.' })
+  }
+})
+
+router.post('/device-pair', async (request, response) => {
+  const parsed = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(request.body)
+  if (!parsed.success) return response.status(400).json({ error: 'Enter a valid device pairing code.' })
+  try {
+    const tokenHash = hashSessionToken(parsed.data.code)
+    const now = new Date()
+    const consumed = await prisma.devicePairingCode.updateMany({ where: { tokenHash, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } })
+    if (consumed.count !== 1) return response.status(401).json({ error: 'This device code is invalid, expired, or already used. Generate a new one from your approved FRIDAY session.' })
+    const pairing = await prisma.devicePairingCode.findUnique({ where: { tokenHash }, select: { userId: true, name: true, user: true } })
+    if (!pairing?.user) return response.status(401).json({ error: 'The device pairing code is no longer valid.' })
+    const device = await prisma.device.create({ data: { userId: pairing.userId, name: pairing.name } })
+    const { token } = await createSession(pairing.userId, device.id)
+    setSessionCookie(response, token)
+    return response.json({ user: safeUser(pairing.user), device: { id: device.id, name: device.name } })
+  } catch (error) {
+    console.error('[FRIDAY device pairing error]', { code: error?.code || 'unknown' })
+    return response.status(500).json({ error: 'Unable to pair this device. Generate a new code and try again.' })
+  }
+})
+
+router.get('/devices', requireAuth, async (request, response) => {
+  try {
+    const devices = await prisma.device.findMany({ where: { userId: request.user.id }, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, createdAt: true, lastSeenAt: true, revokedAt: true } })
+    return response.json({ devices })
+  } catch (error) {
+    console.error('[FRIDAY device list error]', { code: error?.code || 'unknown' })
+    return response.status(500).json({ error: 'Unable to load approved devices.' })
+  }
+})
+
+router.delete('/devices/:deviceId', requireAuth, async (request, response) => {
+  const id = z.string().uuid().safeParse(request.params.deviceId)
+  if (!id.success) return response.status(400).json({ error: 'Invalid device identifier.' })
+  try {
+    const revoked = await prisma.device.updateMany({ where: { id: id.data, userId: request.user.id, revokedAt: null }, data: { revokedAt: new Date() } })
+    if (!revoked.count) return response.status(404).json({ error: 'Active device not found.' })
+    await prisma.session.deleteMany({ where: { deviceId: id.data } })
+    return response.status(204).end()
+  } catch (error) {
+    console.error('[FRIDAY device revoke error]', { code: error?.code || 'unknown' })
+    return response.status(500).json({ error: 'Unable to revoke this device.' })
   }
 })
 
