@@ -799,7 +799,7 @@ export default function App() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Unable to load this conversation.')
       setConversationId(id)
-      setLastAssistantMessageId(data.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').at(-1)?.id || null)
+      setLastAssistantMessageId(data.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').slice(-1)[0]?.id || null)
       setChat(data.messages?.length ? data.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
       setChatNotice('Saved conversation restored.')
       setActiveSection('chat')
