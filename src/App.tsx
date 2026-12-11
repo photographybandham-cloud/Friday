@@ -232,6 +232,7 @@ export default function App() {
   const [draft, setDraft] = useState('')
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
+  const [conversationId, setConversationId] = useState<string | null>(null)
   const [chatNotice, setChatNotice] = useState('')
   const [greetingText, setGreetingText] = useState('')
   const [greetingNeedsTap, setGreetingNeedsTap] = useState(false)
