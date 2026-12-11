@@ -742,8 +742,12 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || 'FRIDAY could not respond. Please try again.')
 
       setChat((current) => [...current, { role: 'assistant', content: data.reply }])
+      if (activeConversationId) {
+        const saveAssistantResponse = await fetch('/api/conversations/' + activeConversationId + '/messages', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'assistant', content: data.reply }) })
+        if (!saveAssistantResponse.ok) historyWarning = 'FRIDAY replied, but the response could not be saved to history.'
+      }
       setAgentActivity(Array.isArray(data.agents) ? data.agents : [])
-      setChatNotice('')
+      setChatNotice(historyWarning)
       if (speakResponse && typeof data.reply === 'string') speakReply(data.reply)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not reach FRIDAY backend.'
