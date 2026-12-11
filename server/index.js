@@ -1,4 +1,3 @@
-
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -170,8 +169,8 @@ app.use((error, _request, response, _next) => {
   })
 })
 
-app.listen(config.port, () => {
-  console.log(`FRIDAY API listening on http://localhost:${config.port}`)
+app.listen(config.port, config.host, () => {
+  console.log(`FRIDAY API listening on http://${config.host}:${config.port}`)
 
   console.log(
     `Provider: ${config.provider}; API key configured: ${
