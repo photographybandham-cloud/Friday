@@ -270,6 +270,7 @@ export default function App() {
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
   const [conversationId, setConversationId] = useState<string | null>(null)
+  const [lastAssistantMessageId, setLastAssistantMessageId] = useState<string | null>(null)
   const [conversationHistory, setConversationHistory] = useState<SavedConversation[]>([])
   const [chatNotice, setChatNotice] = useState('')
   const [greetingText, setGreetingText] = useState('')
@@ -338,6 +339,7 @@ export default function App() {
           const historyData = await historyResponse.json()
           if (!active) return
           setConversationId(latest.id)
+          setLastAssistantMessageId(historyData.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').at(-1)?.id || null)
           setChat(historyData.messages?.length ? historyData.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
           return
         }
@@ -797,6 +799,7 @@ export default function App() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Unable to load this conversation.')
       setConversationId(id)
+      setLastAssistantMessageId(data.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').at(-1)?.id || null)
       setChat(data.messages?.length ? data.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
       setChatNotice('Saved conversation restored.')
       setActiveSection('chat')
@@ -849,7 +852,7 @@ export default function App() {
     if (feedbackSaving) return
     setFeedbackSaving(true); setFeedbackStatus('')
     try {
-      const response = await fetch('/api/feedback', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: feedbackRating, comment: feedbackComment, ...(conversationId ? { conversationId } : {}) }) })
+      const response = await fetch('/api/feedback', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating: feedbackRating, comment: feedbackComment, ...(conversationId ? { conversationId } : {}), ...(lastAssistantMessageId ? { messageId: lastAssistantMessageId } : {}) }) })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || 'Unable to submit feedback.')
       setFeedbackComment(''); setFeedbackStatus('Thank you. Your feedback has been saved privately.')
@@ -888,6 +891,7 @@ export default function App() {
 
     let activeConversationId = conversationId
     let historyWarning = ''
+    setLastAssistantMessageId(null)
     try {
       if (!activeConversationId) {
         const createResponse = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
@@ -932,6 +936,7 @@ export default function App() {
       if (activeConversationId) {
         const saveAssistantResponse = await fetch('/api/conversations/' + activeConversationId + '/messages', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'assistant', content: data.reply }) })
         if (!saveAssistantResponse.ok) historyWarning = 'FRIDAY replied, but the response could not be saved to history.'
+        else { const savedReply = await saveAssistantResponse.json(); setLastAssistantMessageId(savedReply.message?.id || null) }
       }
       setAgentActivity(Array.isArray(data.agents) ? data.agents : [])
       setChatNotice(historyWarning)
@@ -962,6 +967,7 @@ export default function App() {
     setChat([])
     setAgentActivity([])
     setConversationId(null)
+    setLastAssistantMessageId(null)
     setChatNotice('Starting a new conversation…')
     try {
       const response = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
