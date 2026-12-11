@@ -12,6 +12,7 @@ import memoryRoutes from './memory-routes.js'
 import feedbackRoutes from './feedback-routes.js'
 import { requireAuth } from './middleware.js'
 import { requireAllowedOrigin } from './origin-guard.js'
+import { hasTailscaleIdentity } from './network-guards.js'
 import { isPiperConfigured, synthesizeSpeech } from './tts.js'
 
 const app = express()
@@ -21,7 +22,7 @@ app.use(helmet())
 
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || config.allowedOrigins.includes(origin)) {
+    if (!origin || config.allowedOrigins.includes(origin) || origin.endsWith('.ts.net')) {
       return callback(null, true)
     }
 
