@@ -36,6 +36,7 @@ const modules = [
 
 type Message = { role: 'user' | 'assistant'; content: string }
 type PersonalMemory = { id: string; title: string; content: string; category: string; createdAt: string; updatedAt: string }
+type SavedConversation = { id: string; title: string | null; createdAt: string; updatedAt: string; messageCount?: number }
 type User = { id: string; email: string; nickname?: string | null; createdAt?: string }
 type ApiStatus = 'checking' | 'connected' | 'key-missing' | 'offline'
 type AgentActivity = { id: string; name: string; specialty: string; status: 'queued' | 'working' | 'completed' | 'failed' | 'ready'; error?: string }
@@ -278,6 +279,7 @@ export default function App() {
   const [input, setInput] = useState('')
   const [chat, setChat] = useState<Message[]>([welcomeMessage])
   const [conversationId, setConversationId] = useState<string | null>(null)
+  const [conversationHistory, setConversationHistory] = useState<SavedConversation[]>([])
   const [chatNotice, setChatNotice] = useState('')
   const [greetingText, setGreetingText] = useState('')
   const [greetingNeedsTap, setGreetingNeedsTap] = useState(false)
@@ -334,9 +336,10 @@ export default function App() {
     }
     async function restoreConversation() {
       try {
-        const listResponse = await fetch('/api/conversations?limit=1', { credentials: 'include' })
+        const listResponse = await fetch('/api/conversations?limit=30', { credentials: 'include' })
         if (!listResponse.ok) throw new Error('Unable to load conversation history.')
         const listData = await listResponse.json()
+        if (active) setConversationHistory(Array.isArray(listData.conversations) ? listData.conversations : [])
         const latest = listData.conversations?.[0]
         if (latest?.id) {
           const historyResponse = await fetch('/api/conversations/' + latest.id + '/messages?limit=200', { credentials: 'include' })
@@ -790,6 +793,27 @@ export default function App() {
     }
   }
 
+  async function refreshConversationHistory() {
+    try {
+      const response = await fetch('/api/conversations?limit=30', { credentials: 'include' })
+      if (response.ok) { const data = await response.json(); setConversationHistory(Array.isArray(data.conversations) ? data.conversations : []) }
+    } catch { /* History refresh is best-effort; the saved message remains authoritative. */ }
+  }
+
+  async function loadConversation(id: string) {
+    if (sending || !user) return
+    try {
+      const response = await fetch('/api/conversations/' + id + '/messages?limit=200', { credentials: 'include' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to load this conversation.')
+      setConversationId(id)
+      setChat(data.messages?.length ? data.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
+      setChatNotice('Saved conversation restored.')
+      setActiveSection('chat')
+      document.getElementById('chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch (error) { setChatNotice(error instanceof Error ? error.message : 'Unable to load conversation.') }
+  }
+
   async function saveMemory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!memoryTitle.trim() || !memoryContent.trim() || memorySaving) return
@@ -922,6 +946,7 @@ export default function App() {
       }
       setAgentActivity(Array.isArray(data.agents) ? data.agents : [])
       setChatNotice(historyWarning)
+      void refreshConversationHistory()
       if (speakResponse && typeof data.reply === 'string') speakReply(data.reply)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not reach FRIDAY backend.'
@@ -954,6 +979,7 @@ export default function App() {
       if (!response.ok) throw new Error('Unable to start a new conversation.')
       const data = await response.json()
       setConversationId(data.conversation.id)
+      void refreshConversationHistory()
       setChatNotice('New conversation ready. Earlier conversations remain saved in your private history.')
     } catch (error) {
       setChatNotice(error instanceof Error ? error.message : 'Unable to start a new conversation.')
@@ -1201,6 +1227,13 @@ export default function App() {
             </div>
             <p className="voice-privacy-note">Mobile access is not available over ordinary Wi-Fi or the public internet. First configure Tailscale on the laptop and phone, then expose the local preview through Tailscale Serve with HTTPS. Do not change the backend bind address to 0.0.0.0.</p>
           </article>
+        </section>
+
+        <section className="hud-section" id="history">
+          <div className="section-heading"><div><span className="eyebrow-line" /><span className="section-code">PRIVATE ARCHIVE / 08</span><h2>Saved conversations</h2><p>Return to earlier conversations stored in your private database.</p></div><span className="section-side-note">{conversationHistory.length} RECENT</span></div>
+          <div className="conversation-history-list">
+            {conversationHistory.length === 0 ? <p className="voice-privacy-note">Your saved conversations will appear here after your first message.</p> : conversationHistory.map((item) => <button className={conversationId === item.id ? 'history-item active' : 'history-item'} type="button" key={item.id} onClick={() => void loadConversation(item.id)} disabled={sending}><span><b>{item.title || 'New conversation'}</b><small>{item.messageCount ?? 0} messages · {new Date(item.updatedAt).toLocaleString()}</small></span><ChevronRight size={16} /></button>)}
+          </div>
         </section>
 
         <footer className="hud-footer"><span><ShieldCheck size={14} /> PRIVATE OPERATOR WORKSPACE</span><span>FRIDAY INTELLIGENCE SYSTEMS <i /> BUILD 0.1</span><span>DESIGNED TO WORK WITH YOU</span></footer>
