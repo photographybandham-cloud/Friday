@@ -130,6 +130,9 @@ function AuthScreen({
   setPassword,
   authError,
   authSending,
+  pairingCode,
+  setPairingCode,
+  handleLocalPair,
   handleAuth,
 }: {
   authMode: 'login' | 'register'
@@ -140,6 +143,9 @@ function AuthScreen({
   setPassword: (value: string) => void
   authError: string
   authSending: boolean
+  pairingCode: string
+  setPairingCode: (value: string) => void
+  handleLocalPair: (event: FormEvent<HTMLFormElement>) => void
   handleAuth: (event: FormEvent<HTMLFormElement>) => void
 }) {
   return (
@@ -171,6 +177,14 @@ function AuthScreen({
           <div className="auth-mini-core"><HologramCore compact /></div>
           <h2>{authMode === 'login' ? 'Welcome back' : 'Initialize your account'}</h2>
           <p className="auth-subtitle">{authMode === 'login' ? 'Authenticate to enter your personal workspace.' : 'Create a secure access profile for FRIDAY.'}</p>
+
+          <form onSubmit={handleLocalPair} className="auth-form local-pair-form">
+            <label htmlFor="pairing-code">PAIR THIS LAPTOP · ONE-TIME CODE</label>
+            <input id="pairing-code" type="text" autoComplete="off" placeholder="Paste the code generated on this laptop" value={pairingCode} onChange={(event) => setPairingCode(event.target.value)} maxLength={50} required />
+            <button className="auth-submit" type="submit" disabled={authSending}><span>{authSending ? "PAIRING…" : "PAIR THIS LAPTOP"}</span><ChevronRight size={17} /></button>
+            <p className="auth-subtitle">On this laptop, run <code>npm run owner:pair</code> in the FRIDAY project folder. The code expires in five minutes and works once.</p>
+          </form>
+          <div className="auth-console-foot"><LockKeyhole size={14} /> LOCAL-ONLY OWNER PAIRING · ONE-TIME CODE</div>
 
           <form onSubmit={handleAuth} className="auth-form">
             <label htmlFor="auth-email">EMAIL ADDRESS</label>
@@ -225,6 +239,7 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
   const [authSending, setAuthSending] = useState(false)
+  const [pairingCode, setPairingCode] = useState('')
   const [nicknameDraft, setNicknameDraft] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
@@ -666,6 +681,23 @@ export default function App() {
     }
   }
 
+  async function handleLocalPair(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (authSending || !pairingCode.trim()) return
+    setAuthError(''); setAuthSending(true)
+    try {
+      const response = await fetch('/api/auth/local-pair', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: pairingCode.trim() }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Unable to pair this laptop.')
+      setUser(data.user)
+      const greeting = createGreeting(data.user)
+      setGreetingText(greeting); setGreetingNeedsTap(true); setPairingCode(''); setAuthError('')
+      setChat([{ role: 'assistant', content: greeting }]); setChatNotice('')
+      speakReply(greeting)
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Unable to pair this laptop.') }
+    finally { setAuthSending(false) }
+  }
+
   async function saveOperatorProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!user || profileSaving) return
@@ -888,6 +920,9 @@ export default function App() {
         setPassword={setPassword}
         authError={authError}
         authSending={authSending}
+        pairingCode={pairingCode}
+        setPairingCode={setPairingCode}
+        handleLocalPair={handleLocalPair}
         handleAuth={handleAuth}
       />
     )
