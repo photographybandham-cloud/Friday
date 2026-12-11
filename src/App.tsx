@@ -1039,6 +1039,8 @@ export default function App() {
         <a className={activeSection === 'modules' ? 'side-link active' : 'side-link'} href="#modules" onClick={() => setActiveSection('modules')}><Cpu size={17} /> Skill modules <span>03</span></a>
         <a className={activeSection === 'chat' ? 'side-link active' : 'side-link'} href="#chat" onClick={() => setActiveSection('chat')}><AudioLines size={17} /> Interface <span>04</span></a>
         <a className={activeSection === 'memory' ? 'side-link active' : 'side-link'} href="#memory" onClick={() => setActiveSection('memory')}><BrainCircuit size={17} /> Memory <span>05</span></a>
+        <a className={activeSection === 'history' ? 'side-link active' : 'side-link'} href="#history" onClick={() => setActiveSection('history')}><Clock3 size={17} /> Archive <span>06</span></a>
+        <a className={activeSection === 'devices' ? 'side-link active' : 'side-link'} href="#devices" onClick={() => setActiveSection('devices')}><ShieldCheck size={17} /> Devices <span>07</span></a>
         <div className="sidebar-system">
           <div className="system-orbit"><Orbit size={22} /></div>
           <span className="side-label">CORE STATUS</span>
