@@ -4,6 +4,7 @@ import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
 import { config } from './config.js'
+import { prisma } from './db.js'
 import { coordinateAgents } from './agents/orchestrator.js'
 import authRoutes from './auth-routes.js'
 import conversationRoutes from './conversation-routes.js'
@@ -88,7 +89,14 @@ app.post('/api/chat', requireAuth, async (request, response) => {
   }
 
   try {
-    const result = await coordinateAgents(parsed.data.messages)
+    const savedMemories = await prisma.personalMemory.findMany({
+      where: { userId: request.user.id },
+      orderBy: { updatedAt: 'desc' },
+      take: 20,
+      select: { title: true, content: true, category: true },
+    })
+    const memoryContext = savedMemories.map((memory) => `[${memory.category}] ${memory.title}: ${memory.content}`).join('\\n')
+    const result = await coordinateAgents(parsed.data.messages, memoryContext)
 
     return response.json({
       reply: result.reply,
