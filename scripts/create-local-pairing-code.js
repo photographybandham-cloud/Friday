@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import { randomBytes, createHash } from 'node:crypto'
+import { randomInt, createHash } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
 import { stdin as input, stdout as output } from 'node:process'
 import { PrismaClient } from '@prisma/client'
@@ -25,7 +25,7 @@ try {
   })
   if (!owner) throw new Error('No existing FRIDAY account matches that email. No account was created.')
 
-  const code = randomBytes(32).toString('base64url')
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   const tokenHash = createHash('sha256').update(code).digest('hex')
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
 
