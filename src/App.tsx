@@ -346,6 +346,7 @@ export default function App() {
         if (!active) return
         // Create a database row only when the owner sends the first message.
         setConversationId(null)
+        setLastAssistantMessageId(null)
         setChat([welcomeMessage])
       } catch (error) {
         if (active) setChatNotice(error instanceof Error ? error.message : 'Conversation history is unavailable.')
