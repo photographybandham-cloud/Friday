@@ -26,6 +26,8 @@ model User {
   memories     PersonalMemory[]
   feedback     ResponseFeedback[]
   localPairingCodes LocalPairingCode[]
+  devices Device[]
+  devicePairingCodes DevicePairingCode[]
 }
 
 model Session {
@@ -35,8 +37,10 @@ model Session {
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   lastSeenAt DateTime? @db.Timestamptz(3)
   expiresAt DateTime  @db.Timestamptz(3)
+  deviceId  String?   @db.Uuid
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device    Device?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([expiresAt])
@@ -99,6 +103,34 @@ model ResponseFeedback {
 model LocalPairingCode {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Device {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String    @db.VarChar(80)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions  Session[]
+
+  @@index([userId, revokedAt])
+}
+
+model DevicePairingCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String    @db.VarChar(80)
   tokenHash String    @unique @db.VarChar(64)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   expiresAt DateTime  @db.Timestamptz(3)
