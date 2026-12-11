@@ -32,7 +32,7 @@ function getSessionToken(request) {
   }
 }
 
-function setSessionCookie(response, token) {
+function setSessionCookie(response, token, request) {
   response.cookie(config.sessionCookieName, token, {
     httpOnly: true,
     secure: config.isProduction || request.secure || request.headers['x-forwarded-proto'] === 'https',
@@ -42,10 +42,10 @@ function setSessionCookie(response, token) {
   })
 }
 
-function clearSessionCookie(response) {
+function clearSessionCookie(response, request) {
   response.clearCookie(config.sessionCookieName, {
     httpOnly: true,
-    secure: config.isProduction,
+    secure: config.isProduction || request.secure || request.headers['x-forwarded-proto'] === 'https',
     sameSite: 'lax',
     path: '/',
   })
@@ -88,7 +88,7 @@ router.post('/local-pair', async (request, response) => {
     const pairing = await prisma.localPairingCode.findUnique({ where: { tokenHash }, select: { userId: true, user: true } })
     if (!pairing?.user) return response.status(401).json({ error: 'The pairing code is no longer valid.' })
     const { token } = await createSession(pairing.userId)
-    setSessionCookie(response, token)
+    setSessionCookie(response, token, request)
     return response.json({ user: safeUser(pairing.user) })
   } catch (error) {
     console.error('[FRIDAY local pairing error]', { code: error?.code || 'unknown' })
@@ -275,7 +275,7 @@ router.patch('/profile', requireAuth, async (request, response) => {
 router.post('/logout', requireAuth, async (request, response) => {
   try {
     await revokeSession(getSessionToken(request))
-    clearSessionCookie(response)
+    clearSessionCookie(response, request)
 
     return response.json({
       message: 'Signed out successfully.',
