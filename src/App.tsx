@@ -613,8 +613,8 @@ export default function App() {
       if (!conversationModeRef.current && !wakeCommandPendingRef.current && !wakeMatch) return
 
       const command = conversationModeRef.current || wakeCommandPendingRef.current
-        ? finalText.replace(/^\s*(?:hey\s+)?friday\b[,!:.s-]*/i, '').trim() || finalText
-        : finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!:.s-]*/i, '').trim()
+        ? finalText.replace(/^\s*(?:hey\s+)?friday\b[,!: .\\s-]*/i, '').trim() || finalText
+        : finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!: .\\s-]*/i, '').trim()
 
       handledResult = true
       wakeCommandPendingRef.current = false
