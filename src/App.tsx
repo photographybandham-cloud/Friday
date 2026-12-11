@@ -612,9 +612,19 @@ export default function App() {
       const wakeMatch = wakePattern.test(finalText)
       if (!conversationModeRef.current && !wakeCommandPendingRef.current && !wakeMatch) return
 
-      const command = conversationModeRef.current || wakeCommandPendingRef.current
-        ? finalText.replace(/^\s*(?:hey\s+)?friday\b[,!: .\\s-]*/i, '').trim() || finalText
-        : finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!: .\\s-]*/i, '').trim()
+      const command = wakeMatch
+        ? finalText.replace(/.*?(?:\b(?:hey\s+)?friday\b|ఫ్రైడే)[,!: .\s-]*/i, '').trim()
+        : finalText.trim()
+
+      // Chrome can emit the wake phrase as its own final result before the
+      // rest of the sentence. Keep the mic active and wait for the actual command.
+      if (wakeMatch && !command) {
+        conversationModeRef.current = true
+        wakeCommandPendingRef.current = true
+        setWakeCommandPending(true)
+        setVoiceError('FRIDAY heard you. Listening for your request…')
+        return
+      }
 
       handledResult = true
       wakeCommandPendingRef.current = false
@@ -622,18 +632,11 @@ export default function App() {
       wakeWordPausedRef.current = true
       recognition.stop()
       setIsListening(false)
-
-      if (!conversationModeRef.current) conversationModeRef.current = true
-      if (!command || (wakeMatch && command.toLowerCase() === finalText.toLowerCase())) {
-        const operator = user ? getOperatorName(user) : 'Operator'
-        const acknowledgement = "I'm here, " + operator + ". I'm listening. Go ahead."
-        setChat((current) => [...current, { role: 'user', content: finalText }, { role: 'assistant', content: acknowledgement }])
-        setVoiceError('')
-        void speakReply(acknowledgement)
-        return
-      }
+      conversationModeRef.current = true
+      if (conversationTimeoutRef.current !== null) window.clearTimeout(conversationTimeoutRef.current)
 
       setInput(command)
+      setVoiceError('FRIDAY is processing your request…')
       void submitMessage(command, true)
     }
     recognition.onerror = (event) => {
