@@ -44,7 +44,7 @@ export async function coordinateAgents(messages, memoryContext = '') {
       ? findings.map((item) => `\n\n${item.name} handoff:\n${clip(item.finding, 1800)}`).join('')
       : ''
     const specialistPrompt = [
-      memoryContext ? `Operator-approved memory for reference only:\\n${clip(memoryContext, 6000)}` : '',
+      memoryContext ? `Operator-approved memory for reference only:\n${clip(memoryContext, 6000)}` : '',
       `You are ${agent.name}, a specialist within FRIDAY's coordinated agent team.`,
       `Your professional scope: ${agent.specialty}.`,
       agent.instructions,
