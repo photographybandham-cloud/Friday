@@ -70,7 +70,7 @@ router.post('/local-pair', async (request, response) => {
     return response.status(403).json({ error: 'Local pairing is available only through the laptop-local FRIDAY interface.' })
   }
 
-  const parsed = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(request.body)
+  const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).strict().safeParse(request.body)
   if (!parsed.success) return response.status(400).json({ error: 'Enter a valid local pairing code.' })
 
   try {
@@ -120,7 +120,7 @@ router.post('/device-pair', async (request, response) => {
   if (!hasTailscaleIdentity(request.headers)) {
     return response.status(403).json({ error: 'Mobile pairing is available only through your authenticated Tailscale Serve connection.' })
   }
-  const parsed = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(request.body)
+  const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).strict().safeParse(request.body)
   if (!parsed.success) return response.status(400).json({ error: 'Enter a valid device pairing code.' })
   try {
     const tokenHash = hashSessionToken(parsed.data.code)
