@@ -548,3 +548,19 @@ a { color: inherit; text-decoration: none; }
   .memory-item { flex-direction: column; }
   .memory-actions { flex-direction: row; }
 }
+
+
+/* FRIDAY approved device controls */
+.device-panel { max-width: 100%; }
+.device-entry { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.device-entry input { flex: 1 1 240px; min-width: 0; padding: 10px 12px; color: var(--text); border: 1px solid var(--line); background: rgba(2, 12, 21, .82); outline: none; font: 11px Inter, sans-serif; }
+.device-entry input:focus { border-color: var(--cyan); }
+.device-code { display: grid; gap: 8px; margin-top: 13px; padding: 14px; border: 1px solid rgba(91, 191, 255, .35); background: rgba(8, 34, 49, .65); }
+.device-code span { color: var(--cyan); font: 8px var(--mono); letter-spacing: .8px; }
+.device-code code { color: #e4f7ff; font: 600 16px var(--mono); overflow-wrap: anywhere; user-select: all; }
+.device-code small { color: var(--muted); font: 10px/1.5 Inter, sans-serif; }
+.device-list { display: grid; gap: 8px; margin-top: 16px; }
+.device-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); background: rgba(5, 20, 31, .55); }
+.device-item b { display: block; color: var(--text); font-size: 11px; }
+.device-item small { display: block; margin-top: 5px; color: var(--muted); font: 8px var(--mono); letter-spacing: .4px; }
+@media (max-width: 700px) { .device-item { align-items: flex-start; } }
