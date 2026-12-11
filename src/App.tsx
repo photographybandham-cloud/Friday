@@ -123,8 +123,6 @@ function HologramCore({ compact = false, state = 'idle' }: { compact?: boolean; 
 }
 
 function AuthScreen({
-  authMode,
-  setAuthMode,
   email,
   setEmail,
   password,
@@ -139,8 +137,6 @@ function AuthScreen({
   handleDevicePair,
   handleAuth,
 }: {
-  authMode: 'login' | 'register'
-  setAuthMode: (mode: 'login' | 'register') => void
   email: string
   setEmail: (value: string) => void
   password: string
@@ -182,8 +178,8 @@ function AuthScreen({
             <span className="console-code">SYS.AUTH // 01</span>
           </div>
           <div className="auth-mini-core"><HologramCore compact /></div>
-          <h2>{authMode === 'login' ? 'Welcome back' : 'Initialize your account'}</h2>
-          <p className="auth-subtitle">{authMode === 'login' ? 'Authenticate to enter your personal workspace.' : 'Create a secure access profile for FRIDAY.'}</p>
+          <h2>Connect FRIDAY</h2>
+          <p className="auth-subtitle">Pair your private owner device once. FRIDAY will greet you automatically on future visits.</p>
 
           <form onSubmit={handleLocalPair} className="auth-form local-pair-form">
             <label htmlFor="pairing-code">PAIR THIS LAPTOP · ONE-TIME CODE</label>
@@ -200,6 +196,9 @@ function AuthScreen({
             <p className="auth-subtitle">Generate the code from your already approved FRIDAY laptop session. Use it only over your private VPN.</p>
           </form>
 
+          {authError && <p className="auth-error" role="alert">{authError}</p>}
+          <details className="password-fallback">
+            <summary>Use existing account password instead</summary>
           <form onSubmit={handleAuth} className="auth-form">
             <label htmlFor="auth-email">EMAIL ADDRESS</label>
             <input
@@ -216,7 +215,7 @@ function AuthScreen({
             <input
               id="auth-password"
               type="password"
-              autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+              autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -224,20 +223,13 @@ function AuthScreen({
               maxLength={128}
               required
             />
-            {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button className="auth-submit" type="submit" disabled={authSending}>
-              <span>{authSending ? 'AUTHENTICATING…' : authMode === 'login' ? 'ENTER FRIDAY' : 'CREATE ACCESS'}</span>
+              <span>{authSending ? 'AUTHENTICATING…' : 'ENTER FRIDAY'}</span>
               <ChevronRight size={17} />
             </button>
           </form>
-
-          <p className="auth-switch">
-            {authMode === 'login' ? "New to FRIDAY?" : 'Already have access?'}{' '}
-            <button type="button" onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
-              {authMode === 'login' ? 'Create account' : 'Sign in'}
-            </button>
-          </p>
-          <div className="auth-console-foot"><LockKeyhole size={14} /> ENCRYPTED SESSION · ARGON2 PASSWORD PROTECTION</div>
+          </details>
+          <div className="auth-console-foot"><LockKeyhole size={14} /> OWNER-ONLY SESSION · ARGON2 PASSWORD FALLBACK</div>
         </section>
       </main>
       <footer className="auth-footer"><span>FRIDAY INTELLIGENCE</span><span>DESIGNED FOR YOUR NEXT MOVE</span><span>V. 0.1</span></footer>
@@ -248,7 +240,6 @@ function AuthScreen({
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
@@ -704,7 +695,7 @@ export default function App() {
     setAuthSending(true)
 
     try {
-      const response = await fetch(`/api/auth/${authMode === 'login' ? 'login' : 'register'}`, {
+      const response = await fetch('/api/auth/login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -786,7 +777,6 @@ export default function App() {
       setChatNotice('')
       setInput('')
       setPassword('')
-      setAuthMode('login')
       setAuthError('')
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Logout failed.')
@@ -1008,8 +998,6 @@ export default function App() {
   if (!user) {
     return (
       <AuthScreen
-        authMode={authMode}
-        setAuthMode={setAuthMode}
         email={email}
         setEmail={setEmail}
         password={password}
