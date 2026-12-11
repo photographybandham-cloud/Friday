@@ -904,6 +904,7 @@ export default function App() {
         <a className={activeSection === 'tasks' ? 'side-link active' : 'side-link'} href="#tasks" onClick={() => setActiveSection('tasks')}><Activity size={17} /> Tasks <span>02</span></a>
         <a className={activeSection === 'modules' ? 'side-link active' : 'side-link'} href="#modules" onClick={() => setActiveSection('modules')}><Cpu size={17} /> Skill modules <span>03</span></a>
         <a className={activeSection === 'chat' ? 'side-link active' : 'side-link'} href="#chat" onClick={() => setActiveSection('chat')}><AudioLines size={17} /> Interface <span>04</span></a>
+        <a className={activeSection === 'memory' ? 'side-link active' : 'side-link'} href="#memory" onClick={() => setActiveSection('memory')}><BrainCircuit size={17} /> Memory <span>05</span></a>
         <div className="sidebar-system">
           <div className="system-orbit"><Orbit size={22} /></div>
           <span className="side-label">CORE STATUS</span>
@@ -1046,6 +1047,34 @@ export default function App() {
             {voiceError && <p className="voice-feedback" role="status">{voiceError}</p>}
             <p className="voice-privacy-note">{wakeWordEnabled ? 'HEY FRIDAY MODE IS ACTIVE WHILE THIS TAB IS OPEN. SAY “HEY FRIDAY” FOLLOWED BY YOUR REQUEST, OR PAUSE LISTENING AT ANY TIME.' : 'MICROPHONE IS OFF UNTIL YOU ENABLE HEY FRIDAY OR PRESS THE MIC BUTTON.'} {speechSupported ? "VOICE INPUT CAN BE PROCESSED BY YOUR BROWSER'S SPEECH SERVICE." : "VOICE INPUT IS NOT AVAILABLE IN THIS BROWSER. TRY A RECENT VERSION OF CHROME OR EDGE."} DO NOT SPEAK PASSWORDS OR PAYMENT CREDENTIALS.</p>
             <div className="chat-foot"><span>CONTEXT: LAST 20 MESSAGES</span><span>{conversationCount} MESSAGES IN SESSION</span></div>
+          </article>
+        </section>
+
+        <section className="workspace-grid memory-feedback-grid">
+          <article className="hud-panel" id="memory">
+            <div className="panel-heading"><div><span className="section-code">OPERATOR CONTROL / 05</span><h2>Saved memory</h2></div><span className="panel-count">{memories.length} / 100</span></div>
+            <p className="voice-privacy-note">Only save details you explicitly choose. FRIDAY does not automatically turn conversations into memories. You can edit or delete saved items at any time.</p>
+            <form className="memory-entry" onSubmit={saveMemory}>
+              <input value={memoryTitle} onChange={(event) => setMemoryTitle(event.target.value)} placeholder="Memory title" maxLength={120} required />
+              <select value={memoryCategory} onChange={(event) => setMemoryCategory(event.target.value)} aria-label="Memory category"><option value="general">General</option><option value="work">Work</option><option value="preferences">Preferences</option><option value="goals">Goals</option><option value="creative">Creative</option></select>
+              <textarea value={memoryContent} onChange={(event) => setMemoryContent(event.target.value)} placeholder="What would you like FRIDAY to remember?" maxLength={2000} rows={3} required />
+              <button className="new-chat" type="submit" disabled={memorySaving || !memoryTitle.trim() || !memoryContent.trim()}>{memorySaving ? 'SAVING…' : 'SAVE MEMORY'}</button>
+            </form>
+            {memoryStatus && <p className="voice-feedback" role="status">{memoryStatus}</p>}
+            <div className="memory-list">
+              {memories.length === 0 ? <p className="voice-privacy-note">No saved memories yet.</p> : memories.map((memory) => <article className="memory-item" key={memory.id}><div><b>{memory.title}</b><small>{memory.category.toUpperCase()}</small><p>{memory.content}</p></div><div className="memory-actions"><button className="new-chat" type="button" onClick={() => void editMemory(memory)}>EDIT</button><button className="new-chat" type="button" onClick={() => void deleteMemory(memory.id)}>DELETE</button></div></article>)}
+            </div>
+          </article>
+          <article className="hud-panel" id="feedback">
+            <div className="panel-heading"><div><span className="section-code">QUALITY SIGNAL / 06</span><h2>Response feedback</h2></div></div>
+            <p className="voice-privacy-note">Help improve FRIDAY by rating a response. Feedback is stored privately with your account and is not used to automatically create memories.</p>
+            <form className="feedback-entry" onSubmit={submitFeedback}>
+              <label htmlFor="feedback-rating">How helpful was FRIDAY's latest response?</label>
+              <select id="feedback-rating" value={feedbackRating} onChange={(event) => setFeedbackRating(Number(event.target.value))}><option value={5}>5 — Very helpful</option><option value={4}>4 — Helpful</option><option value={3}>3 — Okay</option><option value={2}>2 — Not helpful</option><option value={1}>1 — Poor</option></select>
+              <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} placeholder="Optional: tell FRIDAY what could be better…" maxLength={1000} rows={4} />
+              <button className="new-chat" type="submit" disabled={feedbackSaving}>{feedbackSaving ? 'SENDING…' : 'SUBMIT FEEDBACK'}</button>
+            </form>
+            {feedbackStatus && <p className="voice-feedback" role="status">{feedbackStatus}</p>}
           </article>
         </section>
 
