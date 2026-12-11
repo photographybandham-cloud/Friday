@@ -69,7 +69,7 @@ router.post('/local-pair', async (request, response) => {
   const host = request.headers.host || ''
   const expectedHost = `127.0.0.1:${config.port}`
   const alternateHost = `localhost:${config.port}`
-  if (!isLoopbackAddress(remoteAddress) || !['127.0.0.1', 'localhost', '::1'].includes(config.host) || ![expectedHost, alternateHost].includes(host) || !['http://localhost:5173', 'http://127.0.0.1:5173'].includes(request.headers.origin)) {
+  if (!isLoopbackAddress(remoteAddress) || !['127.0.0.1', 'localhost', '::1'].includes(config.host) || ![expectedHost, alternateHost].includes(host) || !['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173'].includes(request.headers.origin)) {
     return response.status(403).json({ error: 'Local pairing is available only through the laptop-local FRIDAY interface.' })
   }
 
