@@ -183,7 +183,7 @@ function AuthScreen({
 
           <form onSubmit={handleLocalPair} className="auth-form local-pair-form">
             <label htmlFor="pairing-code">PAIR THIS LAPTOP · ONE-TIME CODE</label>
-            <input id="pairing-code" type="text" autoComplete="off" placeholder="Paste the code generated on this laptop" value={pairingCode} onChange={(event) => setPairingCode(event.target.value)} maxLength={50} required />
+            <input id="pairing-code" type="text" inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" placeholder="Enter 6-digit code" value={pairingCode} onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, '').slice(0, 6))} maxLength={6} required />
             <button className="auth-submit" type="submit" disabled={authSending}><span>{authSending ? "PAIRING…" : "PAIR THIS LAPTOP"}</span><ChevronRight size={17} /></button>
             <p className="auth-subtitle">On this laptop, run <code>npm run owner:pair</code> in the FRIDAY project folder. The code expires in five minutes and works once.</p>
           </form>
@@ -191,7 +191,7 @@ function AuthScreen({
 
           <form onSubmit={handleDevicePair} className="auth-form local-pair-form">
             <label htmlFor="device-pairing-code">PAIR YOUR PHONE OR TABLET</label>
-            <input id="device-pairing-code" type="text" autoComplete="off" placeholder="Enter the one-time device code" value={devicePairingCode} onChange={(event) => setDevicePairingCode(event.target.value)} maxLength={50} required />
+            <input id="device-pairing-code" type="text" inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" placeholder="Enter 6-digit code" value={devicePairingCode} onChange={(event) => setDevicePairingCode(event.target.value.replace(/\D/g, '').slice(0, 6))} maxLength={6} required />
             <button className="auth-submit" type="submit" disabled={authSending}><span>{authSending ? "PAIRING…" : "PAIR THIS DEVICE"}</span><ChevronRight size={17} /></button>
             <p className="auth-subtitle">Generate the code from your already approved FRIDAY laptop session. Use it only over your private VPN.</p>
           </form>
