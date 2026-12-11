@@ -423,6 +423,20 @@ export default function App() {
     }
   }, [])
 
+  // Automatically arm Hey FRIDAY listening whenever an authenticated owner opens the dashboard.
+  // Browsers may still require a one-time microphone permission/activation before speech recognition starts.
+  useEffect(() => {
+    if (!user || !speechSupported) return
+
+    wakeWordEnabledRef.current = true
+    wakeWordPausedRef.current = false
+    setWakeWordEnabled(true)
+    setVoiceError('FRIDAY is ready. Say “Hey FRIDAY” followed by your request.')
+
+    const timer = window.setTimeout(() => startWakeWordListening(), 700)
+    return () => window.clearTimeout(timer)
+  }, [user?.id, speechSupported])
+
   function stopListening() {
     recognitionRef.current?.stop()
     setIsListening(false)
