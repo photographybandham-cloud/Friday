@@ -87,9 +87,10 @@ router.post('/local-pair', async (request, response) => {
 
     const pairing = await prisma.localPairingCode.findUnique({ where: { tokenHash }, select: { userId: true, user: true } })
     if (!pairing?.user) return response.status(401).json({ error: 'The pairing code is no longer valid.' })
-    const { token } = await createSession(pairing.userId)
+    const device = await prisma.device.create({ data: { userId: pairing.userId, name: 'FRIDAY laptop browser' } })
+    const { token } = await createSession(pairing.userId, device.id)
     setSessionCookie(response, token, request)
-    return response.json({ user: safeUser(pairing.user) })
+    return response.json({ user: safeUser(pairing.user), device: { id: device.id, name: device.name } })
   } catch (error) {
     console.error('[FRIDAY local pairing error]', { code: error?.code || 'unknown' })
     return response.status(500).json({ error: 'Unable to pair this local browser. Generate a new code and try again.' })
