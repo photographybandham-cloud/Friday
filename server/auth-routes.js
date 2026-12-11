@@ -126,7 +126,7 @@ router.post('/device-pair', async (request, response) => {
     if (!pairing?.user) return response.status(401).json({ error: 'The device pairing code is no longer valid.' })
     const device = await prisma.device.create({ data: { userId: pairing.userId, name: pairing.name } })
     const { token } = await createSession(pairing.userId, device.id)
-    setSessionCookie(response, token)
+    setSessionCookie(response, token, request)
     return response.json({ user: safeUser(pairing.user), device: { id: device.id, name: device.name } })
   } catch (error) {
     console.error('[FRIDAY device pairing error]', { code: error?.code || 'unknown' })
@@ -178,7 +178,7 @@ router.post('/register', async (request, response) => {
     })
 
     const { token } = await createSession(user.id)
-    setSessionCookie(response, token)
+    setSessionCookie(response, token, request)
 
     return response.status(201).json({
       user: safeUser(user),
@@ -231,7 +231,7 @@ router.post('/login', async (request, response) => {
     }
 
     const { token } = await createSession(user.id)
-    setSessionCookie(response, token)
+    setSessionCookie(response, token, request)
 
     return response.json({
       user: safeUser(user),
