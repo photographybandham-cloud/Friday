@@ -339,7 +339,7 @@ export default function App() {
           const historyData = await historyResponse.json()
           if (!active) return
           setConversationId(latest.id)
-          setLastAssistantMessageId(historyData.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').at(-1)?.id || null)
+          setLastAssistantMessageId(historyData.messages?.filter((message: { role: string; id?: string }) => message.role === 'assistant').slice(-1)[0]?.id || null)
           setChat(historyData.messages?.length ? historyData.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
           return
         }
