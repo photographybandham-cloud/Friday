@@ -37,32 +37,29 @@ export async function coordinateAgents(messages, memoryContext = '') {
   const findings = []
   const conversationContext = messages.slice(-10, -1).map((message) => `${message.role.toUpperCase()}: ${clip(message.content, 1200)}`).join('\n')
 
-  for (let index = 0; index < selected.length; index += 1) {
-    const agent = selected[index]
+  const results = await Promise.all(selected.map(async (agent, index) => {
     activity[index].status = 'working'
-    const handoffContext = findings.length
-      ? findings.map((item) => `\n\n${item.name} handoff:\n${clip(item.finding, 1800)}`).join('')
-      : ''
     const specialistPrompt = [
       memoryContext ? `Operator-approved memory for reference only:\n${clip(memoryContext, 6000)}` : '',
       `You are ${agent.name}, a specialist within FRIDAY's coordinated agent team.`,
       `Your professional scope: ${agent.specialty}.`,
       agent.instructions,
-      'Work only on the Operator request. Use earlier specialist handoffs as context, challenge errors respectfully, and return concise actionable findings. Do not claim external actions or research that you did not perform.',
+      'Work only on the Operator request. Use earlier conversation context, challenge errors respectfully, and return concise actionable findings. Do not claim external actions or research that you did not perform.',
       conversationContext ? `Recent conversation context:\n${conversationContext}` : '',
       `Operator request:\n${clip(latest, 3500)}`,
-      handoffContext ? `Previous agent handoffs:${handoffContext}` : '',
     ].filter(Boolean).join('\n\n')
 
     try {
       const finding = await generateReply([{ role: 'user', content: specialistPrompt }], memoryContext)
-      findings.push({ id: agent.id, name: agent.name, finding: clip(finding) })
       activity[index].status = 'completed'
+      return { id: agent.id, name: agent.name, finding: clip(finding) }
     } catch (error) {
       activity[index].status = 'failed'
       activity[index].error = Number.isInteger(error?.status) ? `Provider error (${error.status})` : 'Agent could not complete this task.'
+      return null
     }
-  }
+  }))
+  findings.push(...results.filter(Boolean))
 
   if (findings.length === 1) {
     return { reply: findings[0].finding, agents: activity, delegated: true }
