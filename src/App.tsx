@@ -923,7 +923,6 @@ export default function App() {
 
       if (response.status === 401) {
         setUser(null)
-        setAuthMode('login')
         setAuthError('Your session has expired. Please log in again.')
         return
       }
