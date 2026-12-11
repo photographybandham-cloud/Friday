@@ -3,7 +3,7 @@ import express from 'express'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import { config } from './config.js'
-import { hashPassword, verifyPassword } from './security.js'
+import { hashPassword, verifyPassword, hashSessionToken } from './security.js'
 import { createSession, revokeSession } from './auth.js'
 import { requireAuth } from './middleware.js'
 
@@ -59,6 +59,42 @@ function safeUser(user) {
     createdAt: user.createdAt,
   }
 }
+
+function isLoopbackAddress(address = '') {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
+}
+
+router.post('/local-pair', async (request, response) => {
+  const remoteAddress = request.socket?.remoteAddress || ''
+  const host = request.headers.host || ''
+  const expectedHost = `127.0.0.1:${config.port}`
+  const alternateHost = `localhost:${config.port}`
+  if (!isLoopbackAddress(remoteAddress) || !['127.0.0.1', 'localhost', '::1'].includes(config.host) || ![expectedHost, alternateHost].includes(host)) {
+    return response.status(403).json({ error: 'Local pairing is available only through the laptop-local FRIDAY interface.' })
+  }
+
+  const parsed = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(request.body)
+  if (!parsed.success) return response.status(400).json({ error: 'Enter a valid local pairing code.' })
+
+  try {
+    const tokenHash = hashSessionToken(parsed.data.code)
+    const now = new Date()
+    const consumed = await prisma.localPairingCode.updateMany({
+      where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    })
+    if (consumed.count !== 1) return response.status(401).json({ error: 'This pairing code is invalid, expired, or already used. Generate a new code on the laptop.' })
+
+    const pairing = await prisma.localPairingCode.findUnique({ where: { tokenHash }, select: { userId: true, user: true } })
+    if (!pairing?.user) return response.status(401).json({ error: 'The pairing code is no longer valid.' })
+    const { token } = await createSession(pairing.userId)
+    setSessionCookie(response, token)
+    return response.json({ user: safeUser(pairing.user) })
+  } catch (error) {
+    console.error('[FRIDAY local pairing error]', { code: error?.code || 'unknown' })
+    return response.status(500).json({ error: 'Unable to pair this local browser. Generate a new code and try again.' })
+  }
+})
 
 router.post('/register', async (request, response) => {
   const parsed = credentialsSchema.safeParse(request.body)
