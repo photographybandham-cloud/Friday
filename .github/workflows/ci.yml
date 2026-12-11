@@ -13,6 +13,8 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/friday_ci?schema=public
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
