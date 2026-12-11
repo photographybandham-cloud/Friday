@@ -18,7 +18,7 @@ FRIDAY is a React + TypeScript + Vite workspace with a Node.js API for OpenAI or
 - Optional offline bilingual Piper text-to-speech; speech generation runs on the machine hosting the backend
 
 ## Current limitations
-- Account authentication and secure session handling are implemented; tasks remain in the current browser session
+- This is a single-owner workspace; public account registration is disabled, and tasks remain in the current browser session
 - Local password-free pairing is available using a one-time code generated from the laptop terminal; the existing password login remains as a fallback
 - Mobile device pairing is implemented, but mobile access remains unavailable until the owner configures Tailscale Serve and HTTPS
 - Operator nickname is stored on the account profile
