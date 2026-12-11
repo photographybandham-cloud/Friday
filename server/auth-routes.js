@@ -6,6 +6,7 @@ import { config } from './config.js'
 import { hashPassword, verifyPassword, hashSessionToken, createSessionToken } from './security.js'
 import { createSession, revokeSession } from './auth.js'
 import { requireAuth } from './middleware.js'
+import { isLoopbackAddress, hasTailscaleIdentity } from './network-guards.js'
 
 const router = express.Router()
 
@@ -58,10 +59,6 @@ function safeUser(user) {
     nickname: user.nickname ?? null,
     createdAt: user.createdAt,
   }
-}
-
-function isLoopbackAddress(address = '') {
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
 }
 
 router.post('/local-pair', async (request, response) => {
@@ -120,7 +117,7 @@ router.post('/device-codes', requireAuth, async (request, response) => {
 
 router.post('/device-pair', async (request, response) => {
   // Tailscale Serve injects this header for authenticated tailnet traffic. The app and API remain loopback-only.
-  if (typeof request.headers['tailscale-user-login'] !== 'string' || !request.headers['tailscale-user-login'].trim()) {
+  if (!hasTailscaleIdentity(request.headers)) {
     return response.status(403).json({ error: 'Mobile pairing is available only through your authenticated Tailscale Serve connection.' })
   }
   const parsed = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/) }).strict().safeParse(request.body)
