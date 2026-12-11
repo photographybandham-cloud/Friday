@@ -2,13 +2,14 @@ import { prisma } from './db.js'
 import { config } from './config.js'
 import { createSessionToken, hashSessionToken } from './security.js'
 
-export async function createSession(userId) {
+export async function createSession(userId, deviceId = null) {
   const token = createSessionToken()
   const expiresAt = new Date(Date.now() + config.sessionDurationMs)
 
   await prisma.session.create({
     data: {
       userId,
+      deviceId,
       tokenHash: hashSessionToken(token),
       expiresAt,
     },
@@ -24,10 +25,12 @@ export async function findSession(token) {
 
   const session = await prisma.session.findUnique({
     where: { tokenHash },
-    include: { user: true },
+    include: { user: true, device: true },
   })
 
   if (!session) return null
+
+  if (session.deviceId && (!session.device || session.device.revokedAt)) return null
 
   if (session.expiresAt <= new Date()) {
     await prisma.session.deleteMany({
@@ -43,6 +46,10 @@ export async function findSession(token) {
       where: { id: session.id },
       data: { lastSeenAt: new Date() },
     })
+  }
+
+  if (session.deviceId && (!session.device.lastSeenAt || session.device.lastSeenAt.getTime() < fiveMinutesAgo)) {
+    await prisma.device.updateMany({ where: { id: session.deviceId, revokedAt: null }, data: { lastSeenAt: new Date() } })
   }
 
   return session
