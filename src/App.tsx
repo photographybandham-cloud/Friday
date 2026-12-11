@@ -696,6 +696,7 @@ export default function App() {
   async function submitMessage(rawContent: string, speakResponse = false) {
     const content = rawContent.trim()
     if (!content || sending || !user) return
+    setSending(true)
 
     let activeConversationId = conversationId
     let historyWarning = ''
@@ -718,7 +719,6 @@ export default function App() {
     setChatNotice('')
     setVoiceError('')
     setInput('')
-    setSending(true)
 
     const conversation = nextMessages
       .filter((message, index) => !(index === 0 && message === welcomeMessage))
