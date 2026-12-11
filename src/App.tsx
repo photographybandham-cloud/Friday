@@ -282,11 +282,9 @@ export default function App() {
           setChat(historyData.messages?.length ? historyData.messages.map((message: { role: 'user' | 'assistant'; content: string }) => ({ role: message.role, content: message.content })) : [welcomeMessage])
           return
         }
-        const createResponse = await fetch('/api/conversations', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
-        if (!createResponse.ok) throw new Error('Unable to start conversation history.')
-        const createData = await createResponse.json()
         if (!active) return
-        setConversationId(createData.conversation.id)
+        // Create a database row only when the owner sends the first message.
+        setConversationId(null)
         setChat([welcomeMessage])
       } catch (error) {
         if (active) setChatNotice(error instanceof Error ? error.message : 'Conversation history is unavailable.')
