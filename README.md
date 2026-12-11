@@ -34,6 +34,13 @@ Requires Node.js 20+ and npm.
 
 Never put provider API keys in browser-side files or commit the root `.env` file. The backend reads environment variables from the process working directory.
 
+## Network privacy defaults
+
+- The Vite development and preview servers bind to `127.0.0.1` by default.
+- The FRIDAY API also binds to `127.0.0.1` by default. This keeps the app available on the same laptop and avoids exposing it to other devices on the local network.
+- `API_HOST` can override the API bind address, but do not set it to `0.0.0.0` or a public interface for convenience. Remote/mobile access is not implemented yet and must not be enabled until private-network access, device authorization, TLS, and revocation are implemented and tested.
+- Changing CORS origins alone does not make remote access secure.
+
 ## Optional free local voice setup (English + Telugu)
 
 FRIDAY can speak using Piper without a paid TTS API. Piper runs on the same machine as the Node backend. For a local development setup, spoken reply text stays on that computer during speech generation. Download the Piper runtime and two female voice model pairs (each model needs both an `.onnx` file and its matching `.onnx.json` config file) once, then keep them on a local drive.
@@ -42,7 +49,7 @@ Suggested voices:
 - English: Amy, medium quality. [Model](https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx) · [Config](https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx.json)
 - Telugu: Maya, medium quality. [Model](https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/te_IN-maya-medium.onnx) · [Config](https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/te_IN-maya-medium.onnx.json)
 
-Review the voice model cards and licenses before redistributing the models. Voice quality and speed vary by model and hardware. FRIDAY routes replies containing Telugu script to the Telugu voice and other replies to English. Hindi can be added later by adding a Hindi model and extending the language allowlist.
+Review the voice model cards and licenses before redistributing the models. Voice quality and speed vary by hardware. FRIDAY routes replies containing Telugu script to the Telugu voice and other replies to English. Hindi can be added later by adding a Hindi model and extending the language allowlist.
 
 Install Piper in a Python environment with `py -m pip install piper-tts`, then verify `piper --help` works in the same terminal used to start the backend. If the command is not on PATH, set `PIPER_COMMAND` to the full path of `piper.exe`. Place the two voice pairs together in a local folder. Set `PIPER_COMMAND`, `PIPER_EN_MODEL`, and `PIPER_TE_MODEL` in the private root `.env`; the example file shows the expected format. Restart `npm run dev:server` after changing `.env`. Never commit model files or `.env`.
 
