@@ -1088,7 +1088,7 @@ export default function App() {
         <section className="workspace-grid memory-feedback-grid">
           <article className="hud-panel" id="memory">
             <div className="panel-heading"><div><span className="section-code">OPERATOR CONTROL / 05</span><h2>Saved memory</h2></div><span className="panel-count">{memories.length} / 100</span></div>
-            <p className="voice-privacy-note">Only save details you explicitly choose. FRIDAY does not automatically turn conversations into memories. You can edit or delete saved items at any time.</p>
+            <p className="voice-privacy-note">Only save details you explicitly choose. FRIDAY does not automatically create memories. Saved items may be sent to your selected AI provider during chats to personalize replies. You can edit or delete them at any time.</p>
             <form className="memory-entry" onSubmit={saveMemory}>
               <input value={memoryTitle} onChange={(event) => setMemoryTitle(event.target.value)} placeholder="Memory title" maxLength={120} required />
               <select value={memoryCategory} onChange={(event) => setMemoryCategory(event.target.value)} aria-label="Memory category"><option value="general">General</option><option value="work">Work</option><option value="preferences">Preferences</option><option value="goals">Goals</option><option value="creative">Creative</option></select>
