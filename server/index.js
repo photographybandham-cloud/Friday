@@ -95,7 +95,7 @@ app.post('/api/chat', requireAuth, async (request, response) => {
       take: 20,
       select: { title: true, content: true, category: true },
     })
-    const memoryContext = savedMemories.map((memory) => `[${memory.category}] ${memory.title}: ${memory.content}`).join('\\n')
+    const memoryContext = savedMemories.map((memory) => `[${memory.category}] ${memory.title}: ${memory.content}`).join('\n')
     const result = await coordinateAgents(parsed.data.messages, memoryContext)
 
     return response.json({
