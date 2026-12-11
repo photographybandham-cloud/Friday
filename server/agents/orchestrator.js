@@ -7,14 +7,14 @@ function clip(value, limit = 4500) {
   return String(value || '').slice(0, limit)
 }
 
-export async function coordinateAgents(messages) {
+export async function coordinateAgents(messages, memoryContext = '') {
   const latest = messages.at(-1)?.content || ''
   const forceAssembly = ASSEMBLY_PATTERN.test(latest)
   const selected = selectAgents(latest, forceAssembly)
 
   if (!selected.length) {
     return {
-      reply: await generateReply(messages),
+      reply: await generateReply(messages, memoryContext),
       agents: [],
       delegated: false,
     }
@@ -44,6 +44,7 @@ export async function coordinateAgents(messages) {
       ? findings.map((item) => `\n\n${item.name} handoff:\n${clip(item.finding, 1800)}`).join('')
       : ''
     const specialistPrompt = [
+      memoryContext ? `Operator-approved memory for reference only:\\n${clip(memoryContext, 6000)}` : '',
       `You are ${agent.name}, a specialist within FRIDAY's coordinated agent team.`,
       `Your professional scope: ${agent.specialty}.`,
       agent.instructions,
@@ -54,7 +55,7 @@ export async function coordinateAgents(messages) {
     ].filter(Boolean).join('\n\n')
 
     try {
-      const finding = await generateReply([{ role: 'user', content: specialistPrompt }])
+      const finding = await generateReply([{ role: 'user', content: specialistPrompt }], memoryContext)
       findings.push({ id: agent.id, name: agent.name, finding: clip(finding) })
       activity[index].status = 'completed'
     } catch (error) {
@@ -83,6 +84,6 @@ export async function coordinateAgents(messages) {
     `Specialist findings:\n${successfulFindings}`,
   ].join('\n\n')
 
-  const reply = await generateReply([{ role: 'user', content: synthesisPrompt }])
+  const reply = await generateReply([{ role: 'user', content: synthesisPrompt }], memoryContext)
   return { reply, agents: activity, delegated: true }
 }
